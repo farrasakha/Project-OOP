@@ -1,3 +1,4 @@
+
 package com.uiescape.frontend;
 
 import com.badlogic.gdx.ApplicationAdapter;
@@ -26,6 +27,7 @@ public class Main extends ApplicationAdapter {
     private SpriteBatch batch;
     private GameHUD hud;
     private GameManager gameManager;
+
     private Texture fruitSheet;
     private TextureRegion bananaImage;
     private Animation<TextureRegion> peelAnimation;
@@ -52,12 +54,21 @@ public class Main extends ApplicationAdapter {
         gameManager = new GameManager();
 
         fruitSheet = new Texture("items/Fruit+.png");
-        fruitSheet.setFilter(Texture.TextureFilter.Nearest,
-            Texture.TextureFilter.Nearest);
-        bananaImage = new TextureRegion(fruitSheet, 112, 0, 16, 16);
-        peelAnimation = new Animation<>(0.15f,
+
+        fruitSheet.setFilter(
+            Texture.TextureFilter.Nearest,
+            Texture.TextureFilter.Nearest
+        );
+
+        bananaImage = new TextureRegion(
+            fruitSheet, 112, 0, 16, 16
+        );
+
+        peelAnimation = new Animation<>(
+            0.15f,
             new TextureRegion(fruitSheet, 112, 64, 16, 16),
-            new TextureRegion(fruitSheet, 112, 80, 16, 16));
+            new TextureRegion(fruitSheet, 112, 80, 16, 16)
+        );
 
         gameManager.showMenu();
     }
@@ -106,11 +117,21 @@ public class Main extends ApplicationAdapter {
         stats = new PlayerStats(startingLives);
 
         Rectangle monkeySpawn = level.getMonkeySpawn();
-        monkey = new Monkey(monkeySpawn.x, monkeySpawn.y,
-            level.getPatrolMinY(), level.getPatrolMaxY());
 
-        projectiles = new ProjectileSystem(bananaImage, peelAnimation);
-        mediator = new InteractionMediator(level, new InventoryAdapter(stats));
+        monkey = new Monkey(
+            monkeySpawn.x,
+            monkeySpawn.y,
+            level.getPatrolMinY(),
+            level.getPatrolMaxY()
+        );
+
+        projectiles = new ProjectileSystem(
+            bananaImage, peelAnimation
+        );
+
+        mediator = new InteractionMediator(
+            level, new InventoryAdapter(stats)
+        );
 
         // OBSERVER
 
@@ -127,6 +148,21 @@ public class Main extends ApplicationAdapter {
     }
 
     private void handleGameFlow() {
+
+        // Shortcut testing Level 2 dari main menu
+
+        if (gameManager.getState()
+            == GameManager.State.MAIN_MENU
+            && Gdx.input.isKeyJustPressed(Input.Keys.F2)
+            && Level.isReady(1)) {
+
+            startStage(
+                1,
+                PlayerStats.MAX_LIVES
+            );
+
+            return;
+        }
 
         GameManager.Action action =
             gameManager.handleInput();
@@ -287,7 +323,9 @@ public class Main extends ApplicationAdapter {
 
         level.renderItems(batch);
 
-        mediator.renderDrops(batch, bananaImage);
+        mediator.renderDrops(
+            batch, bananaImage
+        );
 
         // MONKEY
 
@@ -429,27 +467,61 @@ public class Main extends ApplicationAdapter {
         }
 
         if (batch != null) {
+
             batch.dispose();
         }
 
         if (fruitSheet != null) {
+
             fruitSheet.dispose();
         }
     }
-    // Adapter: connects Kyla's Inventory interface to Diva's PlayerStats.
-    private static final class InventoryAdapter implements InteractionMediator.Inventory {
+
+    // Adapter: connects Kyla's Inventory interface
+    // to Diva's PlayerStats.
+
+    private static final class InventoryAdapter
+        implements InteractionMediator.Inventory {
+
         private final PlayerStats stats;
 
         InventoryAdapter(PlayerStats stats) {
             this.stats = stats;
         }
 
-        @Override public void addCoin() { stats.addCoin(); }
-        @Override public void addKey() { stats.addKey(); }
-        @Override public boolean useKey() { return stats.useKey(); }
-        @Override public boolean addLife() { return stats.addLife(); }
-        @Override public void unlockBananaWeapon() { stats.unlockBananaWeapon(); }
-        @Override public boolean hasMap() { return stats.hasMap(); }
-        @Override public boolean exchangeMap(int cost) { return stats.exchangeMap(cost); }
+        @Override
+        public void addCoin() {
+            stats.addCoin();
+        }
+
+        @Override
+        public void addKey() {
+            stats.addKey();
+        }
+
+        @Override
+        public boolean useKey() {
+            return stats.useKey();
+        }
+
+        @Override
+        public boolean addLife() {
+            return stats.addLife();
+        }
+
+        @Override
+        public void unlockBananaWeapon() {
+            stats.unlockBananaWeapon();
+        }
+
+        @Override
+        public boolean hasMap() {
+            return stats.hasMap();
+        }
+
+        @Override
+        public boolean exchangeMap(int cost) {
+            return stats.exchangeMap(cost);
+        }
     }
 }

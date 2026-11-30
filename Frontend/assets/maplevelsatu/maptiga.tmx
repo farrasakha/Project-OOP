@@ -3,7 +3,6 @@
  <tileset firstgid="1" source="forest.tsx"/>
  <tileset firstgid="209" source="forest_terrain.tsx"/>
  <tileset firstgid="465" source="forest_object.tsx"/>
- <tileset firstgid="721" source="ikan.tsx"/>
  <tileset firstgid="721" source="item.tsx"/>
  <tileset firstgid="864" source="rumah.tsx"/>
  <tileset firstgid="941" source="props2.tsx"/>
