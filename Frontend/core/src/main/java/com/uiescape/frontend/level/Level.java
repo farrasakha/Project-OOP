@@ -1,3 +1,4 @@
+
 package com.uiescape.frontend.level;
 
 import com.badlogic.gdx.Gdx;
@@ -38,7 +39,7 @@ public class Level {
     };
 
     private static final boolean[] READY = {
-        true, false
+        true, true
     };
 
     private final TiledMap map;

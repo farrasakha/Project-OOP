@@ -377,7 +377,7 @@
   </object>
   <object id="118" name="Exit" type="exit" x="254" y="4" width="19" height="16"/>
  </objectgroup>
- <objectgroup id="21" name="Collision">
+ <objectgroup id="21" name="Collision" visible="0">
   <object id="68" x="35.6667" y="46.6667">
    <polygon points="0,0 56.3333,0 58,-28 0,-30"/>
   </object>
