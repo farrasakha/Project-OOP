@@ -1,4 +1,3 @@
-
 package com.uiescape.frontend;
 
 import com.badlogic.gdx.ApplicationAdapter;
@@ -24,36 +23,52 @@ import com.uiescape.frontend.state.GameManager;
 
 public class Main extends ApplicationAdapter {
 
+    // Komponen utama game.
     private SpriteBatch batch;
     private GameHUD hud;
     private GameManager gameManager;
 
+    // Asset senjata pisang.
     private Texture fruitSheet;
     private TextureRegion bananaImage;
     private Animation<TextureRegion> peelAnimation;
 
+    // Komponen level dan player.
     private Level level;
     private Player player;
     private PlayerStats stats;
 
+    // Komponen enemy dan interaksi.
     private Monkey monkey;
     private ProjectileSystem projectiles;
     private InteractionMediator mediator;
 
+    // Index level yang sedang dimainkan.
     private int stageIndex;
+
+    // Status senjata bawaan saat stage dimulai.
+    private boolean startingBananaWeapon;
 
     private float shootCooldown;
     private float animationTime;
 
+    // =========================
+    // GAME INITIALIZATION
+    // =========================
+
     @Override
     public void create() {
 
+        // Inisialisasi rendering dan game state.
         batch = new SpriteBatch();
 
         hud = new GameHUD();
         gameManager = new GameManager();
 
-        fruitSheet = new Texture("items/Fruit+.png");
+        // Memuat spritesheet buah.
+        fruitSheet = new Texture(
+            "items/Fruit+.png"
+        );
 
         fruitSheet.setFilter(
             Texture.TextureFilter.Nearest,
@@ -61,30 +76,57 @@ public class Main extends ApplicationAdapter {
         );
 
         bananaImage = new TextureRegion(
-            fruitSheet, 112, 0, 16, 16
+            fruitSheet,
+            112, 0, 16, 16
         );
 
+        // Animasi kulit pisang.
         peelAnimation = new Animation<>(
             0.15f,
-            new TextureRegion(fruitSheet, 112, 64, 16, 16),
-            new TextureRegion(fruitSheet, 112, 80, 16, 16)
+            new TextureRegion(
+                fruitSheet, 112, 64, 16, 16
+            ),
+            new TextureRegion(
+                fruitSheet, 112, 80, 16, 16
+            )
         );
 
         gameManager.showMenu();
     }
 
+    // =========================
+    // START STAGE
+    // =========================
+
+    // Memulai level tanpa senjata bawaan.
     private void startStage(
         int newStageIndex,
         int startingLives
     ) {
 
+        startStage(
+            newStageIndex,
+            startingLives,
+            false
+        );
+    }
+
+    // Memulai level dengan data awal player.
+    private void startStage(
+        int newStageIndex,
+        int startingLives,
+        boolean carryBananaWeapon
+    ) {
+
+        // Membersihkan level sebelumnya.
         disposeStage();
 
         if (!Level.isReady(newStageIndex)) {
 
             Gdx.app.error(
                 "Main",
-                "Stage tidak tersedia: " + newStageIndex
+                "Stage tidak tersedia: "
+                    + newStageIndex
             );
 
             gameManager.showVictory();
@@ -93,30 +135,43 @@ public class Main extends ApplicationAdapter {
 
         stageIndex = newStageIndex;
 
-        // MAP DAN LEVEL
+        startingBananaWeapon = carryBananaWeapon;
 
+        // Memuat map sesuai index level.
         level = new Level(stageIndex);
 
-        // PLAYER
+        // Membuat player pada posisi spawn.
+        Rectangle spawn =
+            level.getPlayerSpawn();
 
-        Rectangle spawn = level.getPlayerSpawn();
+        player = new Player(
+            spawn.x,
+            spawn.y
+        );
 
-        player = new Player(spawn.x, spawn.y);
-
+        // Menyesuaikan batas gerak dengan ukuran map.
         player.setWorldSize(
             level.getWorldWidth(),
             level.getWorldHeight()
         );
 
+        // Menghubungkan collision map dengan player.
         player.setCollisions(
             level.getCollisions()
         );
 
-        // PLAYER DATA
-
+        // Membuat data inventory player.
         stats = new PlayerStats(startingLives);
 
-        Rectangle monkeySpawn = level.getMonkeySpawn();
+        // Membawa senjata pisang dari level sebelumnya.
+        if (carryBananaWeapon) {
+
+            stats.unlockBananaWeapon();
+        }
+
+        // Membuat monyet berdasarkan posisi gameplay.
+        Rectangle monkeySpawn =
+            level.getMonkeySpawn();
 
         monkey = new Monkey(
             monkeySpawn.x,
@@ -125,16 +180,19 @@ public class Main extends ApplicationAdapter {
             level.getPatrolMaxY()
         );
 
+        // Mengatur sistem projectile.
         projectiles = new ProjectileSystem(
-            bananaImage, peelAnimation
+            bananaImage,
+            peelAnimation
         );
 
+        // Menghubungkan interaksi dengan inventory.
         mediator = new InteractionMediator(
-            level, new InventoryAdapter(stats)
+            level,
+            new InventoryAdapter(stats)
         );
 
-        // OBSERVER
-
+        // Menghubungkan data player dengan HUD.
         hud.setStats(stats);
 
         gameManager.startPlaying();
@@ -147,18 +205,25 @@ public class Main extends ApplicationAdapter {
         animationTime = 0f;
     }
 
+    // =========================
+    // GAME FLOW
+    // =========================
+
+    // Mengatur perpindahan state permainan.
     private void handleGameFlow() {
 
-        // Shortcut testing Level 2 dari main menu
-
+        // F2 untuk langsung mencoba Level 2.
         if (gameManager.getState()
             == GameManager.State.MAIN_MENU
-            && Gdx.input.isKeyJustPressed(Input.Keys.F2)
+            && Gdx.input.isKeyJustPressed(
+            Input.Keys.F2
+        )
             && Level.isReady(1)) {
 
             startStage(
                 1,
-                PlayerStats.MAX_LIVES
+                PlayerStats.MAX_LIVES,
+                true
             );
 
             return;
@@ -171,6 +236,7 @@ public class Main extends ApplicationAdapter {
 
             case START:
 
+                // Permainan normal dimulai dari Level 1.
                 startStage(
                     0,
                     PlayerStats.MAX_LIVES
@@ -180,9 +246,11 @@ public class Main extends ApplicationAdapter {
 
             case RESTART:
 
+                // Mengulang stage dengan data awal.
                 startStage(
                     stageIndex,
-                    PlayerStats.MAX_LIVES
+                    PlayerStats.MAX_LIVES,
+                    startingBananaWeapon
                 );
 
                 break;
@@ -193,18 +261,23 @@ public class Main extends ApplicationAdapter {
 
                 if (Level.isReady(nextIndex)) {
 
+                    // Membawa nyawa yang masih tersisa.
                     int remainingLives =
                         stats.getLives();
 
+                    // Mempertahankan senjata pisang.
+                    boolean keepBanana =
+                        stats.hasBananaWeapon();
+
                     startStage(
                         nextIndex,
-                        remainingLives
+                        remainingLives,
+                        keepBanana
                     );
 
                 } else {
 
                     disposeStage();
-
                     gameManager.showVictory();
                 }
 
@@ -212,8 +285,8 @@ public class Main extends ApplicationAdapter {
 
             case MENU:
 
+                // Kembali ke main menu.
                 disposeStage();
-
                 gameManager.showMenu();
 
                 break;
@@ -223,31 +296,37 @@ public class Main extends ApplicationAdapter {
         }
     }
 
+    // =========================
+    // UPDATE GAMEPLAY
+    // =========================
+
+    // Memperbarui gameplay setiap frame.
     private void updatePlaying(float delta) {
 
         if (level == null) {
+
             return;
         }
 
         animationTime += delta;
 
-        // UPDATE PLAYER
-
+        // Memperbarui kondisi dan gerakan player.
         stats.update(delta);
         player.update(delta);
 
-        // ITEM DAN INTERAKSI
-
+        // Mengatur interaksi item menggunakan tombol E.
         mediator.update(
             player.getBounds(),
-            Gdx.input.isKeyJustPressed(Input.Keys.E),
+            Gdx.input.isKeyJustPressed(
+                Input.Keys.E
+            ),
             delta
         );
 
-        // PLAYER SHOOT
-
+        // Mengurangi cooldown serangan.
         shootCooldown -= delta;
 
+        // Sistem serangan pisang.
         if (stats.hasBananaWeapon()
             && shootCooldown <= 0f
             && Gdx.input.isKeyJustPressed(
@@ -265,12 +344,13 @@ public class Main extends ApplicationAdapter {
             shootCooldown = 0.25f;
         }
 
-        // MONKEY MOVEMENT
+        // Senjata kacang akan diintegrasikan
+        // bersama sistem projectile dan musuh tupai.
 
+        // Memperbarui gerakan monyet.
         monkey.update(delta);
 
-        // PROJECTILE COLLISION DAN DAMAGE
-
+        // Memeriksa projectile, collision, dan damage.
         projectiles.update(
             delta,
             player,
@@ -279,21 +359,19 @@ public class Main extends ApplicationAdapter {
             level
         );
 
-        // GAME OVER CHECK
-
+        // Menghentikan update saat game over.
         if (!gameManager.isPlaying()) {
+
             return;
         }
 
-        // MONKEY SHOOT
-
+        // Menjalankan serangan monyet.
         monkey.tryShoot(
             player,
             projectiles
         );
 
-        // CEK FINISH
-
+        // Memeriksa syarat penyelesaian level.
         if (mediator.checkFinish(
             player.getBounds(),
             monkey.isStunned()
@@ -303,57 +381,61 @@ public class Main extends ApplicationAdapter {
         }
     }
 
+    // =========================
+    // RENDER STAGE
+    // =========================
+
+    // Menampilkan map, player, enemy, dan item.
     private void renderStage() {
 
         if (level == null) {
+
             return;
         }
 
-        // MAP BACKGROUND
-
+        // Map bagian belakang.
         level.renderBackground();
 
+        // Menyesuaikan batch dengan kamera map.
         batch.setProjectionMatrix(
             level.getCamera().combined
         );
 
         batch.begin();
 
-        // ITEMS
-
+        // Menampilkan coin, key, dan chest.
         level.renderItems(batch);
 
+        // Menampilkan reward dari chest.
         mediator.renderDrops(
-            batch, bananaImage
+            batch,
+            bananaImage
         );
 
-        // MONKEY
-
+        // Menampilkan monyet.
         monkey.render(batch);
 
-        // PLAYER INVULNERABILITY BLINK
-
+        // Efek berkedip ketika player kebal.
         boolean visible =
             !stats.isInvulnerable()
-                || ((int) (animationTime * 12f)) % 2 == 0;
+                || ((int) (
+                animationTime * 12f
+            )) % 2 == 0;
 
         if (visible) {
 
             player.render(batch);
         }
 
-        // PROJECTILES
-
+        // Menampilkan seluruh projectile.
         projectiles.render(batch);
 
         batch.end();
 
-        // MAP FOREGROUND
-
+        // Map bagian depan player.
         level.renderForeground();
 
-        // HUD
-
+        // Menampilkan HUD dan pesan interaksi.
         hud.renderPlaying(
             stageIndex + 1,
             mediator.getMessage(
@@ -362,14 +444,20 @@ public class Main extends ApplicationAdapter {
         );
     }
 
+    // =========================
+    // GAME LOOP
+    // =========================
+
     @Override
     public void render() {
 
+        // Membatasi delta agar gerakan tetap stabil.
         float delta = Math.min(
             Gdx.graphics.getDeltaTime(),
             0.05f
         );
 
+        // Membersihkan layar sebelum rendering.
         Gdx.gl.glClearColor(
             0.15f,
             0.15f,
@@ -381,28 +469,27 @@ public class Main extends ApplicationAdapter {
             GL20.GL_COLOR_BUFFER_BIT
         );
 
-        // GAME STATE INPUT
-
+        // Memproses input game state.
         handleGameFlow();
 
-        // UPDATE ONLY WHEN PLAYING
-
+        // Gameplay hanya berjalan pada state PLAYING.
         if (gameManager.isPlaying()) {
 
             updatePlaying(delta);
         }
 
-        // RENDER GAME
-
         renderStage();
 
-        // RENDER MENU AND OVERLAY
-
+        // Menampilkan menu, pause, dan game over.
         hud.renderOverlay(
             gameManager.getState(),
             stageIndex + 1
         );
     }
+
+    // =========================
+    // WINDOW RESIZE
+    // =========================
 
     @Override
     public void resize(
@@ -410,17 +497,24 @@ public class Main extends ApplicationAdapter {
         int height
     ) {
 
+        // Menyesuaikan viewport map.
         if (level != null) {
 
             level.resize(width, height);
         }
 
+        // Menyesuaikan viewport HUD.
         if (hud != null) {
 
             hud.resize(width, height);
         }
     }
 
+    // =========================
+    // RESOURCE CLEANUP
+    // =========================
+
+    // Membersihkan resource saat stage berganti.
     private void disposeStage() {
 
         if (hud != null) {
@@ -456,6 +550,7 @@ public class Main extends ApplicationAdapter {
         stats = null;
     }
 
+    // Membersihkan seluruh resource game.
     @Override
     public void dispose() {
 
@@ -477,50 +572,73 @@ public class Main extends ApplicationAdapter {
         }
     }
 
-    // Adapter: connects Kyla's Inventory interface
-    // to Diva's PlayerStats.
+    // =========================
+    // INVENTORY ADAPTER
+    // =========================
 
+    // Menghubungkan InteractionMediator
+    // dengan PlayerStats tanpa ketergantungan langsung.
     private static final class InventoryAdapter
         implements InteractionMediator.Inventory {
 
         private final PlayerStats stats;
 
         InventoryAdapter(PlayerStats stats) {
+
             this.stats = stats;
         }
 
         @Override
         public void addCoin() {
+
             stats.addCoin();
         }
 
         @Override
         public void addKey() {
+
             stats.addKey();
         }
 
         @Override
         public boolean useKey() {
+
             return stats.useKey();
         }
 
         @Override
         public boolean addLife() {
+
             return stats.addLife();
         }
 
         @Override
         public void unlockBananaWeapon() {
+
             stats.unlockBananaWeapon();
         }
 
         @Override
+        public void unlockNutWeapon() {
+
+            stats.unlockNutWeapon();
+        }
+
+        @Override
+        public void unlockSecretCollectible() {
+
+            stats.unlockSecretCollectible();
+        }
+
+        @Override
         public boolean hasMap() {
+
             return stats.hasMap();
         }
 
         @Override
         public boolean exchangeMap(int cost) {
+
             return stats.exchangeMap(cost);
         }
     }
