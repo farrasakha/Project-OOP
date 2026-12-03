@@ -107,6 +107,10 @@ public class PlayerStats {
         return true;
     }
 
+    public boolean isDead() {
+        return lives <= 0;
+    }
+
     public int getLives() {
         return lives;
     }
