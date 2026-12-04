@@ -1,150 +1,120 @@
-
 package com.uiescape.frontend.state;
 
-import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.Input;
-
-import com.uiescape.frontend.player.PlayerStats;
+import com.uiescape.frontend.Main;
 
 public class GameManager {
 
-    public enum Action {
-        NONE,
-        START,
-        RESTART,
-        NEXT,
-        MENU
+    private final Main game;
+
+    private GameState currentState;
+
+    private GameState pendingState;
+
+    public GameManager(Main game) {
+
+        this.game = game;
     }
 
-    public enum State {
+    public Main getGame() {
 
-        MAIN_MENU {
-            @Override
-            Action handle(GameManager manager) {
-
-                if (pressed(Input.Keys.ENTER)) {
-                    return Action.START;
-                }
-
-                return Action.NONE;
-            }
-        },
-
-        PLAYING {
-            @Override
-            Action handle(GameManager manager) {
-
-                if (pausePressed()) {
-                    manager.state = PAUSED;
-                }
-
-                return Action.NONE;
-            }
-        },
-
-        PAUSED {
-            @Override
-            Action handle(GameManager manager) {
-
-                if (pausePressed()) {
-                    manager.state = PLAYING;
-                }
-
-                return Action.NONE;
-            }
-        },
-
-        LEVEL_COMPLETE {
-            @Override
-            Action handle(GameManager manager) {
-
-                if (pressed(Input.Keys.ENTER)) {
-                    return Action.NEXT;
-                }
-
-                return Action.NONE;
-            }
-        },
-
-        GAME_OVER {
-            @Override
-            Action handle(GameManager manager) {
-
-                if (pressed(Input.Keys.ESCAPE)) {
-                    return Action.MENU;
-                }
-
-                if (pressed(Input.Keys.ENTER)) {
-                    return Action.RESTART;
-                }
-
-                return Action.NONE;
-            }
-        },
-
-        VICTORY {
-            @Override
-            Action handle(GameManager manager) {
-
-                if (pressed(Input.Keys.ENTER)
-                    || pressed(Input.Keys.ESCAPE)) {
-
-                    return Action.MENU;
-                }
-
-                return Action.NONE;
-            }
-        };
-
-        abstract Action handle(GameManager manager);
+        return game;
     }
 
-    private State state = State.MAIN_MENU;
+    public void changeState(GameState nextState) {
 
-    public Action handleInput() {
-        return state.handle(this);
+        if (nextState == null) {
+            return;
+        }
+
+        if (nextState == currentState ||
+            nextState == pendingState) {
+            return;
+        }
+
+        if (pendingState != null) {
+
+            pendingState.dispose();
+        }
+
+        pendingState = nextState;
     }
 
-    private static boolean pressed(int key) {
-        return Gdx.input.isKeyJustPressed(key);
+    private void applyTransition() {
+
+        if (pendingState == null) {
+            return;
+        }
+
+        GameState nextState = pendingState;
+
+        pendingState = null;
+
+        if (currentState != null) {
+
+            currentState.exit();
+
+            currentState.dispose();
+        }
+
+        currentState = nextState;
+
+        currentState.enter();
     }
 
-    private static boolean pausePressed() {
+    public void update(float delta) {
 
-        return pressed(Input.Keys.P)
-            || pressed(Input.Keys.ESCAPE);
+        applyTransition();
+
+        if (currentState != null) {
+
+            currentState.update(delta);
+        }
+
+        applyTransition();
     }
 
-    public void startPlaying() {
-        state = State.PLAYING;
-    }
+    public void render() {
 
-    public void completeLevel() {
-        state = State.LEVEL_COMPLETE;
-    }
+        if (currentState != null) {
 
-    public void showMenu() {
-        state = State.MAIN_MENU;
-    }
-
-    public void showVictory() {
-        state = State.VICTORY;
-    }
-
-    public void onStatsChanged(PlayerStats stats) {
-
-        if (state == State.PLAYING
-            && stats.getLives() <= 0) {
-
-            state = State.GAME_OVER;
+            currentState.render();
         }
     }
 
-    public State getState() {
-        return state;
+    public void resize(int width, int height) {
+
+        if (currentState != null) {
+
+            currentState.resize(width, height);
+        }
+    }
+
+    public GameState getCurrentState() {
+
+        return currentState;
     }
 
     public boolean isPlaying() {
-        return state == State.PLAYING;
+
+        return currentState instanceof PlayingState;
+    }
+
+    public void dispose() {
+
+        if (currentState != null) {
+
+            currentState.exit();
+
+            currentState.dispose();
+
+            currentState = null;
+        }
+
+        if (pendingState != null) {
+
+            pendingState.dispose();
+
+            pendingState = null;
+        }
     }
 }
