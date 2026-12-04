@@ -1,0 +1,64 @@
+package com.uiescape.frontend.level;
+
+public final class MapKeys {
+
+    private MapKeys() {
+    }
+
+    // Path file map
+    public static final String LEVEL_ONE_MAP =
+        "maplevelsatu/mapdua.tmx";
+
+    public static final String LEVEL_TWO_MAP =
+        "maplevelsatu/maptiga.tmx";
+
+    // Nama layer pada Tiled
+    public static final String GAMEPLAY = "Gameplay";
+    public static final String COLLISION = "Collision";
+    public static final String COINS = "Coins";
+    public static final String KEYS = "Keys";
+    public static final String CHESTS = "Chests";
+    public static final String FOREGROUND = "Foreground";
+
+    // Nama objek gameplay
+    public static final String PLAYER_SPAWN = "PlayerSpawn";
+    public static final String EXIT = "Exit";
+    public static final String EXCHANGE_TABLE = "ExchangeTable";
+
+    // Nama objek enemy
+    public static final String MONKEY = "Monkey";
+    public static final String MONKEY_ONE = "Monkey1";
+    public static final String LIZARD_ONE = "Lizard1";
+    public static final String SQUIRREL_ONE = "Squirrel1";
+
+    // Nama objek chest
+    public static final String CHEST_ONE = "Chest1";
+    public static final String CHEST_TWO = "Chest2";
+    public static final String CHEST_THREE = "Chest3";
+    public static final String CHEST_FOUR = "Chest4";
+    public static final String CHEST_FIVE = "Chest5";
+
+    // Custom properties enemy
+    public static final String ENEMY_TYPE = "enemyType";
+
+    public static final String PATROL_MIN_X = "patrolMinX";
+    public static final String PATROL_MAX_X = "patrolMaxX";
+
+    public static final String PATROL_MIN_Y = "patrolMinY";
+    public static final String PATROL_MAX_Y = "patrolMaxY";
+
+    // Property harga peta
+    public static final String COIN_COST = "coinCost";
+
+    // Property ukuran map
+    public static final String WIDTH = "width";
+    public static final String HEIGHT = "height";
+
+    public static final String TILE_WIDTH = "tilewidth";
+    public static final String TILE_HEIGHT = "tileheight";
+
+    // Menghasilkan nama chest berdasarkan nomor
+    public static String chestName(int number) {
+        return "Chest" + number;
+    }
+}

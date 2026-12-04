@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="40" height="20" tilewidth="16" tileheight="16" infinite="0" nextlayerid="29" nextobjectid="65">
+<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="40" height="20" tilewidth="16" tileheight="16" infinite="0" nextlayerid="29" nextobjectid="71">
  <tileset firstgid="1" source="forest.tsx"/>
  <tileset firstgid="209" source="forest_terrain.tsx"/>
  <tileset firstgid="465" source="forest_object.tsx"/>
@@ -635,6 +635,12 @@
   <object id="64" x="612" y="228.667">
    <polygon points="0,0 1,11.6667 10.6667,10 8.33333,0.666667"/>
   </object>
+  <object id="65" x="169.625" y="0.625">
+   <polygon points="0,0 0.625,14.875 25.25,14.25 24.5,0.75"/>
+  </object>
+  <object id="66" x="171.125" y="33.25">
+   <polygon points="0,0 4,18.625 48.25,19.125 39.375,-2.25"/>
+  </object>
  </objectgroup>
  <objectgroup id="23" name="Chests">
   <object id="31" name="Chest1" x="160.545" y="142.227"/>
@@ -644,26 +650,46 @@
   <object id="35" name="Chest5" x="504" y="38"/>
  </objectgroup>
  <objectgroup id="25" name="Coins">
-  <object id="41" name="Coin1" x="80" y="247.5"/>
-  <object id="42" name="Coin2" x="35.1364" y="159.227"/>
-  <object id="43" name="Coin3" x="111" y="34.5"/>
+  <object id="41" name="Coin1" x="80.125" y="249.125"/>
+  <object id="42" name="Coin2" x="33.9281" y="158.352"/>
+  <object id="43" name="Coin3" x="110" y="43.1667"/>
   <object id="44" name="Coin4" x="147" y="113"/>
-  <object id="45" name="Coin5" x="337" y="46.5"/>
+  <object id="45" name="Coin5" x="323" y="43.8333"/>
   <object id="46" name="Coin6" x="303.5" y="239.5"/>
-  <object id="47" name="Coin7" x="336" y="192.5"/>
-  <object id="48" name="Coin8" x="455.5" y="209.5"/>
-  <object id="49" name="Coin9" x="576" y="241.5"/>
-  <object id="50" name="Coin10" x="524.5" y="66.5"/>
+  <object id="47" name="Coin7" x="325" y="176.167"/>
+  <object id="48" name="Coin8" x="446.75" y="209"/>
+  <object id="49" name="Coin9" x="570" y="240"/>
+  <object id="50" name="Coin10" x="510.833" y="65.5"/>
  </objectgroup>
  <objectgroup id="24" name="Keys">
-  <object id="36" name="Key1" x="128.5" y="239.5"/>
-  <object id="37" name="Key2" x="62" y="87"/>
-  <object id="38" name="Key3" x="125.5" y="176"/>
-  <object id="39" name="Key4" x="256.5" y="30"/>
-  <object id="40" name="Key5" x="511.5" y="226"/>
+  <object id="36" name="Key1" x="170" y="241"/>
+  <object id="37" name="Key2" x="56.25" y="94.4167"/>
+  <object id="38" name="Key3" x="116" y="176"/>
+  <object id="39" name="Key4" x="252.5" y="36"/>
+  <object id="40" name="Key5" x="502.833" y="231.333"/>
  </objectgroup>
  <objectgroup id="27" name="Gameplay">
   <object id="56" name="PlayerSpawn" x="33.5" y="293.5" width="12" height="20"/>
   <object id="57" name="Exit" x="578.917" y="4.58333" width="24" height="16"/>
+  <object id="67" name="Monkey1" type="enemy" x="325" y="184" width="16" height="16">
+   <properties>
+    <property name="enemyType" value="monkey"/>
+    <property name="patrolMaxY" type="float" value="145"/>
+    <property name="patrolMinY" type="float" value="100"/>
+   </properties>
+  </object>
+  <object id="68" name="Lizard1" type="enemy" x="550" y="260" width="16" height="16">
+   <properties>
+    <property name="enemyType" value="lizard"/>
+    <property name="patrolMaxX" type="float" value="590"/>
+    <property name="patrolMinX" type="float" value="550"/>
+   </properties>
+  </object>
+  <object id="69" name="Squirrel1" type="enemy" x="90" y="39" width="16" height="16">
+   <properties>
+    <property name="enemyType" value="squirrel"/>
+   </properties>
+  </object>
+  <object id="70" name="ExchangeTable" type="exchange" x="560" y="200" width="34" height="24"/>
  </objectgroup>
 </map>
