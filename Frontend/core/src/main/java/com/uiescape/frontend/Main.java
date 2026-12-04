@@ -59,4 +59,7 @@ public class Main extends ApplicationAdapter {
         renderer.dispose();
         map.dispose();
     }
+
+    player.updateDamageEffect(delta, stats);
+    stats.update(delta);
 }

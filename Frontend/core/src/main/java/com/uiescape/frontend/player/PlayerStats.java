@@ -11,18 +11,13 @@ public class PlayerStats {
 
     public static final int MAX_LIVES = 3;
     public static final float INVULNERABILITY = 1.5f;
-
     private int lives;
     private int coins;
     private int keys;
-
     private boolean bananaWeapon;
     private boolean hasMap;
-
     private float invulnerabilityTime;
-
-    private final List<Listener> listeners =
-        new ArrayList<>();
+    private final List<Listener> listeners = new ArrayList<>();
 
     public PlayerStats(int startingLives) {
         lives = Math.max(

@@ -19,14 +19,13 @@ public class Player {
     private final Animation<TextureRegion> walkUp;
     private final Animation<TextureRegion> walkLeft;
     private final Animation<TextureRegion> walkRight;
-
+    private float blinkTime = 0f;
+    private boolean visible = true;
+    private static final float BLINK_INTERVAL = 0.1f;
     private Animation<TextureRegion> currentAnimation;
     private TextureRegion currentFrame;
-
     private Array<Polygon> collisions = new Array<>();
-
     private final Rectangle bounds = new Rectangle();
-
     private final Polygon footPolygon = new Polygon(
         new float[] {
             3, 1,
@@ -39,16 +38,14 @@ public class Player {
     private float x;
     private float y;
     private float stateTime;
-
     private final float speed = 80f;
     private final float width = 12f;
     private final float height = 20f;
-
     private float worldWidth = 320f;
     private float worldHeight = 240f;
-
     private float facingX = 0f;
     private float facingY = 1f;
+
 
     public Player(float x, float y) {
 
@@ -114,61 +111,70 @@ public class Player {
 
         float dx = 0f;
         float dy = 0f;
-        boolean moving = false;
+
+        float previousX = x;
+        float previousY = y;
 
         if (Gdx.input.isKeyPressed(Input.Keys.W)) {
-
             dy = 1f;
             facingX = 0f;
             facingY = 1f;
             currentAnimation = walkUp;
-            moving = true;
-
-        } else if (Gdx.input.isKeyPressed(Input.Keys.S)) {
-
+        } else if ( Gdx.input.isKeyPressed(Input.Keys.S)) {
             dy = -1f;
             facingX = 0f;
             facingY = -1f;
             currentAnimation = walkDown;
-            moving = true;
-
         } else if (Gdx.input.isKeyPressed(Input.Keys.A)) {
-
             dx = -1f;
             facingX = -1f;
             facingY = 0f;
             currentAnimation = walkLeft;
-            moving = true;
-
         } else if (Gdx.input.isKeyPressed(Input.Keys.D)) {
-
             dx = 1f;
             facingX = 1f;
             facingY = 0f;
             currentAnimation = walkRight;
-            moving = true;
         }
 
         dx *= speed * delta;
         dy *= speed * delta;
 
-        if (canMove(x + dx, y)) x += dx;
-        if (canMove(x, y + dy)) y += dy;
+        if (canMove(x + dx, y)) {
+            x += dx;
+        }
+
+        if (canMove(x, y + dy)) {
+            y += dy;
+        }
+
+        boolean moving =
+            Math.abs(x - previousX) > 0.0001f ||
+                Math.abs(y - previousY) > 0.0001f;
 
         if (moving) {
             stateTime += delta;
-
-            currentFrame = currentAnimation.getKeyFrame(
-                stateTime, true
-            );
+            currentFrame = currentAnimation.getKeyFrame(stateTime, true);
         } else {
             stateTime = 0f;
             currentFrame = currentAnimation.getKeyFrame(0);
         }
     }
 
+    public void updateDamageEffect(float delta, PlayerStats stats) {
+        if (stats.isInvulnerable()) {
+            blinkTime += delta;
+            visible = ((int) (blinkTime / BLINK_INTERVAL)) % 2 == 0;
+        } else {
+            blinkTime = 0f;
+            visible = true;
+        }
+    }
+
     public void render(SpriteBatch batch) {
-        batch.draw(currentFrame, x, y, width, height);
+        if (visible) {
+            batch.draw(currentFrame, x, y, width, height);
+        }
     }
 
     public Rectangle getBounds() {
