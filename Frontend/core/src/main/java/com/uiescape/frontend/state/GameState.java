@@ -2,15 +2,20 @@ package com.uiescape.frontend.state;
 
 public interface GameState {
 
-    void enter();
+    default void enter() {
+    }
 
-    void update(float delta);
+    default void exit() {
+    }
+
+    default void handleInput(float delta) {
+    }
+
+    default void update(float delta) {
+    }
 
     void render();
 
-    void resize(int width, int height);
-
-    void exit();
-
-    void dispose();
+    default void resize(int width, int height) {
+    }
 }

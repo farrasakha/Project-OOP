@@ -2,13 +2,15 @@ package com.uiescape.frontend.service;
 
 public interface AuthService {
 
-    String login(String username, String password);
+    void register(
+        String username,
+        String password,
+        ServiceCallback<String> callback
+    );
 
-    String register(String username, String password);
-
-    String getCurrentUser();
-
-    boolean isLoggedIn();
-
-    void logout();
+    void login(
+        String username,
+        String password,
+        ServiceCallback<String> callback
+    );
 }

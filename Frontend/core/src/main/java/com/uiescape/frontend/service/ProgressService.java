@@ -2,20 +2,33 @@ package com.uiescape.frontend.service;
 
 public interface ProgressService {
 
-    int getHighestCompletedLevel(String username);
+    record Progress(
+        int completedStages,
+        boolean hiddenTreasure
+    ) {
 
-    void saveCompletedLevel(
+        public boolean canContinue() {
+            return canContinue(2);
+        }
+
+        public boolean canContinue(int totalStages) {
+            return completedStages > 0
+                && completedStages < totalStages;
+        }
+
+        public boolean hasFinishedGame() {
+            return completedStages >= 2;
+        }
+    }
+
+    void load(
         String username,
-        int levelNumber
+        ServiceCallback<Progress> callback
     );
 
-    boolean hasAchievement(
+    void save(
         String username,
-        String achievementId
-    );
-
-    void saveAchievement(
-        String username,
-        String achievementId
+        Progress progress,
+        ServiceCallback<Progress> callback
     );
 }
