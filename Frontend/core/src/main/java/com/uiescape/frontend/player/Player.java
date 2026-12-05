@@ -1,12 +1,15 @@
 package com.uiescape.frontend.player;
 
 import com.badlogic.gdx.graphics.Texture;
+
 import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+
 import com.badlogic.gdx.math.Intersector;
 import com.badlogic.gdx.math.Polygon;
 import com.badlogic.gdx.math.Rectangle;
+
 import com.badlogic.gdx.utils.Array;
 
 public class Player {
@@ -23,17 +26,8 @@ public class Player {
     private final Animation<TextureRegion> walkRight;
 
     private Animation<TextureRegion> currentAnimation;
+
     private TextureRegion currentFrame;
-
-    // =========================
-    // DAMAGE FEEDBACK
-    // =========================
-
-    private static final float BLINK_INTERVAL = 0.1f;
-
-    private float blinkTime = 0f;
-
-    private boolean visible = true;
 
     // =========================
     // COLLISION
@@ -47,6 +41,7 @@ public class Player {
 
     private final Polygon footPolygon =
         new Polygon(
+
             new float[] {
                 3, 1,
                 9, 1,
@@ -56,7 +51,7 @@ public class Player {
         );
 
     // =========================
-    // PLAYER PROPERTIES
+    // PLAYER POSITION
     // =========================
 
     private float x;
@@ -84,13 +79,12 @@ public class Player {
         this.x = x;
         this.y = y;
 
-        spriteSheet =
-            new Texture("player/SpriteSheet.png");
+        spriteSheet = new Texture(
+            "player/SpriteSheet.png"
+        );
 
         spriteSheet.setFilter(
-
             Texture.TextureFilter.Nearest,
-
             Texture.TextureFilter.Nearest
         );
 
@@ -101,17 +95,13 @@ public class Player {
                 36
             );
 
-        walkDown =
-            createAnimation(frames[0]);
+        walkDown = createAnimation(frames[0]);
 
-        walkRight =
-            createAnimation(frames[2]);
+        walkRight = createAnimation(frames[2]);
 
-        walkUp =
-            createAnimation(frames[3]);
+        walkUp = createAnimation(frames[3]);
 
-        walkLeft =
-            createAnimation(frames[6]);
+        walkLeft = createAnimation(frames[6]);
 
         currentAnimation = walkUp;
 
@@ -139,6 +129,7 @@ public class Player {
     ) {
 
         worldWidth = width;
+
         worldHeight = height;
     }
 
@@ -150,7 +141,7 @@ public class Player {
     }
 
     // =========================
-    // COLLISION SYSTEM
+    // COLLISION CHECK
     // =========================
 
     private boolean canMove(
@@ -158,9 +149,12 @@ public class Player {
         float nextY
     ) {
 
-        if (nextX < 0
-            || nextY < 0
+        if (nextX < 0f
+
+            || nextY < 0f
+
             || nextX + width > worldWidth
+
             || nextY + height > worldHeight) {
 
             return false;
@@ -186,7 +180,7 @@ public class Player {
     }
 
     // =========================
-    // MOVEMENT RECEIVER
+    // MOVEMENT COMMAND
     // =========================
 
     public void move(
@@ -200,6 +194,8 @@ public class Player {
 
         float previousX = x;
         float previousY = y;
+
+        // Four-direction movement.
 
         if (directionY > 0f) {
 
@@ -241,24 +237,29 @@ public class Player {
         dx *= speed * delta;
         dy *= speed * delta;
 
-        if (canMove(x + dx, y)) {
+        // Horizontal collision.
+
+        if (dx != 0f && canMove(x + dx, y)) {
 
             x += dx;
         }
 
-        if (canMove(x, y + dy)) {
+        // Vertical collision.
+
+        if (dy != 0f && canMove(x, y + dy)) {
 
             y += dy;
         }
 
-        // Animation only advances when
-        // the player actually moves.
+        // Check actual movement.
 
         boolean moving =
 
             Math.abs(x - previousX) > 0.0001f
 
                 || Math.abs(y - previousY) > 0.0001f;
+
+        // Animation only runs while moving.
 
         if (moving) {
 
@@ -280,59 +281,31 @@ public class Player {
     }
 
     // =========================
-    // DAMAGE EFFECT
-    // =========================
-
-    public void updateDamageEffect(
-        float delta,
-        PlayerStats stats
-    ) {
-
-        if (stats.isInvulnerable()) {
-
-            blinkTime += delta;
-
-            visible =
-                ((int) (blinkTime / BLINK_INTERVAL))
-                    % 2 == 0;
-
-        } else {
-
-            blinkTime = 0f;
-
-            visible = true;
-        }
-    }
-
-    // =========================
-    // RENDER
+    // RENDERING
     // =========================
 
     public void render(SpriteBatch batch) {
 
-        if (visible) {
-
-            batch.draw(
-                currentFrame,
-                x,
-                y,
-                width,
-                height
-            );
-        }
+        batch.draw(
+            currentFrame,
+            x,
+            y,
+            width,
+            height
+        );
     }
 
     // =========================
-    // HITBOX
+    // PLAYER HITBOX
     // =========================
 
     public Rectangle getBounds() {
 
         return bounds.set(
-            x + 3,
-            y + 1,
-            6,
-            5
+            x + 3f,
+            y + 1f,
+            6f,
+            5f
         );
     }
 
@@ -353,15 +326,20 @@ public class Player {
     public float getShootX() {
 
         return x
+
             + width / 2f
+
             - 5f
+
             + facingX * 10f;
     }
 
     public float getShootY() {
 
         return y
+
             + 4f
+
             + facingY * 10f;
     }
 
@@ -405,6 +383,7 @@ public class Player {
     ) {
 
         this.x = x;
+
         this.y = y;
 
         stateTime = 0f;
@@ -414,7 +393,7 @@ public class Player {
     }
 
     // =========================
-    // CLEANUP
+    // RESOURCE CLEANUP
     // =========================
 
     public void dispose() {

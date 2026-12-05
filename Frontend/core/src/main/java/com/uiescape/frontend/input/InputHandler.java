@@ -26,7 +26,17 @@ public class InputHandler {
     private final Command interact;
     private final Command switchWeapon;
 
-    public InputHandler(Player player, PlayerStats stats, Runnable shootAction, Runnable interactAction) {
+    // =========================
+    // CONSTRUCTOR
+    // =========================
+
+    public InputHandler(
+        Player player,
+        PlayerStats stats,
+        Runnable shootAction,
+        Runnable interactAction
+    ) {
+
         moveUp = new MoveCommand(
             player,
             0f,
@@ -57,9 +67,16 @@ public class InputHandler {
             0f
         );
 
-        shoot = new ShootCommand(shootAction);
-        interact = new InteractCommand(interactAction);
-        switchWeapon = new SwitchWeaponCommand(stats);
+        shoot = new ShootCommand(
+            shootAction
+        );
+
+        interact = new InteractCommand(
+            interactAction
+        );
+
+        switchWeapon =
+            new SwitchWeaponCommand(stats);
     }
 
     // =========================
@@ -67,15 +84,31 @@ public class InputHandler {
     // =========================
 
     public void handleMovement(float delta) {
+
         Command command = idle;
 
-        if (Gdx.input.isKeyPressed(Input.Keys.W)) {
+        if (Gdx.input.isKeyPressed(
+            Input.Keys.W
+        )) {
+
             command = moveUp;
-        } else if (Gdx.input.isKeyPressed(Input.Keys.S)) {
+
+        } else if (Gdx.input.isKeyPressed(
+            Input.Keys.S
+        )) {
+
             command = moveDown;
-        } else if (Gdx.input.isKeyPressed(Input.Keys.A)) {
+
+        } else if (Gdx.input.isKeyPressed(
+            Input.Keys.A
+        )) {
+
             command = moveLeft;
-        } else if (Gdx.input.isKeyPressed(Input.Keys.D)) {
+
+        } else if (Gdx.input.isKeyPressed(
+            Input.Keys.D
+        )) {
+
             command = moveRight;
         }
 
@@ -87,7 +120,11 @@ public class InputHandler {
     // =========================
 
     public void handleInteraction(float delta) {
-        if (Gdx.input.isKeyJustPressed(Input.Keys.E)) {
+
+        if (Gdx.input.isKeyJustPressed(
+            Input.Keys.E
+        )) {
+
             interact.execute(delta);
         }
     }
@@ -97,11 +134,22 @@ public class InputHandler {
     // =========================
 
     public void handleCombat(float delta) {
-        if (Gdx.input.isKeyJustPressed(Input.Keys.Q)) {
+
+        // Switch active weapon.
+
+        if (Gdx.input.isKeyJustPressed(
+            Input.Keys.Q
+        )) {
+
             switchWeapon.execute(delta);
         }
 
-        if (Gdx.input.isKeyJustPressed(Input.Keys.SPACE)) {
+        // Shoot active weapon.
+
+        if (Gdx.input.isKeyJustPressed(
+            Input.Keys.SPACE
+        )) {
+
             shoot.execute(delta);
         }
     }
@@ -110,13 +158,24 @@ public class InputHandler {
     // PAUSE INPUT
     // =========================
 
-    public static boolean handlePause(Command pauseCommand) {
+    public static boolean handlePause(
+        Command pauseCommand
+    ) {
+
         boolean pressed =
-            Gdx.input.isKeyJustPressed(Input.Keys.P) ||
-                Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE);
+
+            Gdx.input.isKeyJustPressed(
+                Input.Keys.P
+            )
+
+                || Gdx.input.isKeyJustPressed(
+                Input.Keys.ESCAPE
+            );
 
         if (pressed) {
+
             pauseCommand.execute(0f);
+
             return true;
         }
 
