@@ -225,6 +225,11 @@ public class Player {
         return stats.canAttack() && Gdx.input.isKeyJustPressed(Input.Keys.SPACE);
     }
 
+    public boolean isNutAttackRequested(PlayerStats stats) {
+        return stats.canAttackWithNut()
+            && Gdx.input.isKeyJustPressed(Input.Keys.Q);
+    }
+
     public void dispose() {
         spriteSheet.dispose();
     }

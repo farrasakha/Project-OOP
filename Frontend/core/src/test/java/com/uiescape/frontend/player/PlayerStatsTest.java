@@ -17,6 +17,10 @@ public class PlayerStatsTest {
         testDeath();
         testNextStage();
         testDeadPlayerCannotAdvance();
+        testNutWeapon();
+        testSecretCollectible();
+        testAdditionalInventoryReset();
+        testObserverNotification();
 
         System.out.println(
             "\nAll tests passed: " + passed
@@ -212,8 +216,8 @@ public class PlayerStatsTest {
         check(nextStats.getKeys() == 0,
             "Keys reset in next stage");
 
-        check(!nextStats.hasBananaWeapon(),
-            "Weapon reset in next stage");
+        check(nextStats.hasBananaWeapon(),
+            "Banana preserved in next stage");
 
         check(!nextStats.hasMap(),
             "Map reset in next stage");
@@ -239,4 +243,84 @@ public class PlayerStatsTest {
 
         check(rejected, "Dead player cannot advance to next stage");
     }
+
+    private static void testNutWeapon() {
+        PlayerStats stats = new PlayerStats(3);
+
+        check(!stats.hasNutWeapon(), "Initially no nut weapon");
+        check(!stats.canAttackWithNut(), "Cannot attack without nut");
+
+        stats.unlockNutWeapon();
+
+        check(stats.hasNutWeapon(), "Nut weapon unlocked");
+        check(stats.canAttackWithNut(), "Can attack with nut");
+        check(!stats.canAttack(), "Nut does not unlock banana attack");
+
+        stats.unlockBananaWeapon();
+
+        check(stats.canAttack() && stats.canAttackWithNut(),
+            "Both weapons can be used");
+
+        stats.takeDamage(3);
+
+        check(!stats.canAttackWithNut(), "Dead player cannot attack with nut");
+    }
+
+    private static void testSecretCollectible() {
+        PlayerStats stats = new PlayerStats(3);
+        check(!stats.hasSecretCollectible(), "Initially no secret collectible");
+
+        stats.unlockSecretCollectible();
+
+        check(stats.hasSecretCollectible(), "Secret collectible unlocked");
+    }
+
+    private static void testAdditionalInventoryReset() {
+        PlayerStats stats = new PlayerStats(3);
+
+        stats.unlockBananaWeapon();
+        stats.unlockNutWeapon();
+        stats.unlockSecretCollectible();
+
+        PlayerStats nextStats = stats.createNextStageStats();
+
+        check(nextStats.hasBananaWeapon(),
+            "Banana carried to next stage");
+        check(!nextStats.hasNutWeapon(),
+            "Nut reset in next stage");
+        check(!nextStats.hasSecretCollectible(),
+            "Secret collectible reset in next stage");
+        check(stats.hasNutWeapon()
+                && stats.hasSecretCollectible(),
+            "Previous inventory remains unchanged");
+    }
+
+    private static void testObserverNotification() {
+        PlayerStats stats = new PlayerStats(3);
+        int[] notifications = {0};
+        PlayerStats.Listener listener =
+            changedStats -> notifications[0]++;
+
+        stats.addListener(listener);
+        check(notifications[0] == 1,
+            "Observer receives initial stats");
+
+        stats.unlockNutWeapon();
+        check(notifications[0] == 2,
+            "Nut unlock notifies observer");
+
+        stats.unlockNutWeapon();
+        check(notifications[0] == 2,
+            "Duplicate nut does not notify observer");
+
+        stats.unlockSecretCollectible();
+        check(notifications[0] == 3,
+            "Collectible notifies observer");
+
+        stats.removeListener(listener);
+        stats.addCoin();
+        check(notifications[0] == 3,
+            "Removed observer receives no notification");
+    }
+
 }
