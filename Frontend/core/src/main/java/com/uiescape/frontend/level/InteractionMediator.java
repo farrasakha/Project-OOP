@@ -1,9 +1,12 @@
 package com.uiescape.frontend.level;
 
-import com.badlogic.gdx.math.Rectangle;
-import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+
+import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Rectangle;
+
+import com.badlogic.gdx.utils.Array;
 
 import com.uiescape.frontend.items.Coin;
 import com.uiescape.frontend.items.Key;
@@ -11,7 +14,10 @@ import com.uiescape.frontend.items.Chest;
 
 public class InteractionMediator {
 
-    // Penghubung dengan sistem inventory milik Diva
+    // =========================
+    // INVENTORY INTERFACE
+    // =========================
+
     public interface Inventory {
 
         void addCoin();
@@ -24,27 +30,74 @@ public class InteractionMediator {
 
         void unlockBananaWeapon();
 
+        void unlockNutWeapon();
+
+        void unlockSecretCollectible();
+
         boolean hasMap();
 
         boolean exchangeMap(int cost);
+
+        int getCoins();
+
+        void chestOpened();
     }
 
+    // =========================
+    // REWARD MODEL
+    // =========================
+
+    private static final class RewardDrop {
+
+        private final Level.ChestReward reward;
+
+        private final Rectangle bounds;
+
+        private RewardDrop(
+            Level.ChestReward reward,
+            Rectangle bounds
+        ) {
+
+            this.reward = reward;
+
+            this.bounds = bounds;
+        }
+    }
+
+    // =========================
+    // GAMEPLAY COMPONENTS
+    // =========================
+
     private final Level level;
+
     private final Inventory inventory;
 
-    private final Rectangle bananaDrop =
-        new Rectangle();
+    private final Array<RewardDrop> drops =
+        new Array<>();
 
-    private final Rectangle heartDrop =
-        new Rectangle();
+    // Cache static interaction bounds.
 
-    private boolean bananaDropVisible;
-    private boolean heartDropVisible;
+    private final Array<Rectangle> coinBounds =
+        new Array<>();
+
+    private final Array<Rectangle> keyBounds =
+        new Array<>();
+
+    private final Array<Rectangle> chestBounds =
+        new Array<>();
+
+    private final Rectangle exchangeBounds;
+    private final Rectangle exitBounds;
 
     private float animationTime;
+
     private float messageTimer;
 
     private String message = "";
+
+    // =========================
+    // CONSTRUCTOR
+    // =========================
 
     public InteractionMediator(
         Level level,
@@ -52,7 +105,35 @@ public class InteractionMediator {
     ) {
 
         this.level = level;
+
         this.inventory = inventory;
+
+        exchangeBounds =
+            level.getExchangeTable();
+
+        exitBounds =
+            level.getExit();
+
+        for (Coin coin : level.getCoins()) {
+
+            coinBounds.add(
+                coin.getBounds()
+            );
+        }
+
+        for (Key key : level.getKeys()) {
+
+            keyBounds.add(
+                key.getBounds()
+            );
+        }
+
+        for (Chest chest : level.getChests()) {
+
+            chestBounds.add(
+                chest.getInteractionBounds()
+            );
+        }
     }
 
     // =========================
@@ -68,13 +149,16 @@ public class InteractionMediator {
         animationTime += delta;
 
         messageTimer = Math.max(
-            0f, messageTimer - delta
+            0f,
+            messageTimer - delta
         );
 
         collectCoins(playerBounds);
+
         collectKeys(playerBounds);
 
         if (interactPressed) {
+
             interact(playerBounds);
         }
 
@@ -82,128 +166,362 @@ public class InteractionMediator {
     }
 
     // =========================
-    // COLLECT COINS
+    // COIN COLLECTION
     // =========================
 
     private void collectCoins(
         Rectangle playerBounds
     ) {
 
-        for (Coin coin : level.getCoins()) {
+        for (
+            int i = 0;
+            i < level.getCoins().size;
+            i++
+        ) {
+
+            Coin coin =
+                level.getCoins().get(i);
 
             if (!coin.isCollected()
+
                 && playerBounds.overlaps(
-                coin.getBounds()
+                coinBounds.get(i)
             )) {
 
                 coin.collect();
+
                 inventory.addCoin();
             }
         }
     }
 
     // =========================
-    // COLLECT KEYS
+    // KEY COLLECTION
     // =========================
 
     private void collectKeys(
         Rectangle playerBounds
     ) {
 
-        for (Key key : level.getKeys()) {
+        for (
+            int i = 0;
+            i < level.getKeys().size;
+            i++
+        ) {
+
+            Key key =
+                level.getKeys().get(i);
 
             if (!key.isCollected()
+
                 && playerBounds.overlaps(
-                key.getBounds()
+                keyBounds.get(i)
             )) {
 
                 key.collect();
+
                 inventory.addKey();
             }
         }
     }
 
     // =========================
-    // INTERACTION
+    // MANUAL INTERACTION
     // =========================
 
     private void interact(
         Rectangle playerBounds
     ) {
 
-        // Exchange table
-        if (playerBounds.overlaps(
-            level.getExchangeTable()
+        // Exchange table has priority.
+
+        if (exchangeBounds != null
+
+            && playerBounds.overlaps(
+            exchangeBounds
         )) {
 
             exchangeMap();
+
             return;
         }
 
-        // Chest interaction
-        for (Chest chest : level.getChests()) {
+        // Find unopened chest.
+
+        for (
+            int i = 0;
+            i < level.getChests().size;
+            i++
+        ) {
+
+            Chest chest =
+                level.getChests().get(i);
 
             if (chest.isOpened()) {
+
                 continue;
             }
 
             if (!playerBounds.overlaps(
-                chest.getInteractionBounds()
+                chestBounds.get(i)
             )) {
-                continue;
-            }
-
-            if (chest != level.getBananaChest()
-                && chest != level.getHeartChest()) {
 
                 continue;
             }
 
-            if (!inventory.useKey()) {
+            if (level.getChestReward(chest)
+                == Level.ChestReward.NONE) {
 
-                showMessage("Butuh 1 key!");
-                return;
+                continue;
             }
 
-            chest.open();
+            openChest(
+                chest,
+                playerBounds
+            );
 
-            if (chest == level.getBananaChest()) {
+            return;
+        }
+    }
 
-                bananaDropVisible = true;
+    // =========================
+    // OPEN CHEST
+    // =========================
 
-                bananaDrop.set(
-                    chest.getX() + 3f,
-                    Math.max(
-                        3f, chest.getY() - 11f
-                    ),
-                    10f,
-                    10f
-                );
+    private void openChest(
+        Chest chest,
+        Rectangle playerBounds
+    ) {
+
+        if (chest.isOpened()) {
+
+            return;
+        }
+
+        Level.ChestReward reward =
+            level.getChestReward(chest);
+
+        if (reward == Level.ChestReward.NONE) {
+
+            return;
+        }
+
+        // Every chest requires one key.
+
+        if (!inventory.useKey()) {
+
+            showMessage(
+                "Butuh 1 key!"
+            );
+
+            return;
+        }
+
+        chest.open();
+
+        // Notify audio observer.
+
+        inventory.chestOpened();
+
+        // Spawn chest reward.
+
+        createDrop(
+            chest,
+            reward,
+            playerBounds
+        );
+
+        switch (reward) {
+
+            case BANANA:
 
                 showMessage(
                     "Ambil pisang di dekat peti!"
                 );
 
-            } else if (
-                chest == level.getHeartChest()
-            ) {
+                break;
 
-                heartDropVisible = true;
+            case NUT:
 
-                heartDrop.set(
-                    chest.getX() + 3f,
-                    Math.max(
-                        3f, chest.getY() - 11f
-                    ),
-                    10f,
-                    10f
+                showMessage(
+                    "Acorn Weapon ditemukan!"
                 );
 
-                showMessage("Heart ditemukan!");
-            }
+                break;
 
-            return;
+            case HEART:
+
+                showMessage(
+                    "Heart ditemukan!"
+                );
+
+                break;
+
+            case COLLECTIBLE:
+
+                showMessage(
+                    "Item rahasia ditemukan!"
+                );
+
+                break;
+
+            default:
+
+                break;
         }
+    }
+
+    // =========================
+    // CREATE CHEST REWARD
+    // =========================
+
+    private void createDrop(
+        Chest chest,
+        Level.ChestReward reward,
+        Rectangle playerBounds
+    ) {
+
+        Rectangle dropBounds =
+            new Rectangle(
+
+                chest.getX() + 3f,
+
+                Math.max(
+                    3f,
+                    chest.getY() - 11f
+                ),
+
+                10f,
+                10f
+            );
+
+        // Preserve safe reward positioning
+        // in Level 2.
+
+        if (level.isLevelTwo()
+
+            || !isInsideMap(dropBounds)
+
+            || level.hitsObstacle(dropBounds)) {
+
+            dropBounds = findDropPosition(
+                chest,
+                playerBounds
+            );
+        }
+
+        drops.add(
+            new RewardDrop(
+                reward,
+                dropBounds
+            )
+        );
+    }
+
+    private Rectangle findDropPosition(
+        Chest chest,
+        Rectangle playerBounds
+    ) {
+
+        float x = chest.getX();
+        float y = chest.getY();
+
+        Rectangle[] candidates = {
+
+            // Below chest.
+
+            new Rectangle(
+                x + 3f,
+                y - 11f,
+                10f,
+                10f
+            ),
+
+            // Left of chest.
+
+            new Rectangle(
+                x - 12f,
+                y + 3f,
+                10f,
+                10f
+            ),
+
+            // Right of chest.
+
+            new Rectangle(
+                x + 26f,
+                y + 3f,
+                10f,
+                10f
+            ),
+
+            // Above chest.
+
+            new Rectangle(
+                x + 3f,
+                y + 26f,
+                10f,
+                10f
+            )
+        };
+
+        for (Rectangle candidate : candidates) {
+
+            if (isInsideMap(candidate)
+
+                && !level.hitsObstacle(candidate)) {
+
+                return candidate;
+            }
+        }
+
+        // Fallback near player's position.
+
+        float dropX = MathUtils.clamp(
+
+            playerBounds.x,
+
+            0f,
+
+            Math.max(
+                0f,
+                level.getWorldWidth() - 10f
+            )
+        );
+
+        float dropY = MathUtils.clamp(
+
+            playerBounds.y,
+
+            0f,
+
+            Math.max(
+                0f,
+                level.getWorldHeight() - 10f
+            )
+        );
+
+        return new Rectangle(
+            dropX,
+            dropY,
+            10f,
+            10f
+        );
+    }
+
+    private boolean isInsideMap(
+        Rectangle bounds
+    ) {
+
+        return bounds.x >= 0f
+
+            && bounds.y >= 0f
+
+            && bounds.x + bounds.width
+            <= level.getWorldWidth()
+
+            && bounds.y + bounds.height
+            <= level.getWorldHeight();
     }
 
     // =========================
@@ -221,69 +539,136 @@ public class InteractionMediator {
             return;
         }
 
-        if (inventory.exchangeMap(
-            level.getCoinCost()
-        )) {
+        int cost =
+            level.getCoinCost();
+
+        if (cost <= 0) {
+
+            showMessage(
+                "Konfigurasi coin belum valid!"
+            );
+
+            return;
+        }
+
+        if (inventory.exchangeMap(cost)) {
 
             showMessage(
                 "Peta berhasil didapat!"
             );
 
-        } else {
-
-            showMessage(
-                "Butuh " + level.getCoinCost()
-                    + " koin!"
-            );
+            return;
         }
+
+        int remaining = Math.max(
+            0,
+            cost - inventory.getCoins()
+        );
+
+        showMessage(
+            "Kurang " + remaining + " koin!"
+        );
     }
 
     // =========================
-    // COLLECT CHEST DROPS
+    // COLLECT CHEST REWARDS
     // =========================
 
     private void collectDrops(
         Rectangle playerBounds
     ) {
 
-        if (bananaDropVisible
-            && playerBounds.overlaps(
-            bananaDrop
-        )) {
+        for (
+            int i = drops.size - 1;
+            i >= 0;
+            i--
+        ) {
 
-            bananaDropVisible = false;
+            RewardDrop drop =
+                drops.get(i);
 
-            inventory.unlockBananaWeapon();
+            if (!playerBounds.overlaps(
+                drop.bounds
+            )) {
 
-            showMessage(
-                "Senjata pisang didapat!"
-            );
-        }
+                continue;
+            }
 
-        if (heartDropVisible
-            && playerBounds.overlaps(
-            heartDrop
-        )) {
+            boolean collected = false;
 
-            if (inventory.addLife()) {
+            switch (drop.reward) {
 
-                heartDropVisible = false;
+                case BANANA:
 
-                showMessage(
-                    "Nyawa bertambah!"
-                );
+                    inventory.unlockBananaWeapon();
 
-            } else {
+                    showMessage(
+                        "Banana didapat! SPACE"
+                    );
 
-                showMessage(
-                    "Nyawa masih penuh!"
-                );
+                    collected = true;
+
+                    break;
+
+                case NUT:
+
+                    inventory.unlockNutWeapon();
+
+                    showMessage(
+                        "Acorn didapat! Q: ganti senjata"
+                    );
+
+                    collected = true;
+
+                    break;
+
+                case HEART:
+
+                    if (inventory.addLife()) {
+
+                        showMessage(
+                            "Nyawa bertambah!"
+                        );
+
+                        collected = true;
+
+                    } else if (messageTimer <= 0f) {
+
+                        showMessage(
+                            "Nyawa masih penuh!"
+                        );
+                    }
+
+                    break;
+
+                case COLLECTIBLE:
+
+                    inventory.unlockSecretCollectible();
+
+                    showMessage(
+                        "Achievement: Hidden Treasure!"
+                    );
+
+                    messageTimer = 4f;
+
+                    collected = true;
+
+                    break;
+
+                default:
+
+                    break;
+            }
+
+            if (collected) {
+
+                drops.removeIndex(i);
             }
         }
     }
 
     // =========================
-    // FINISH CONDITION
+    // LEVEL FINISH CONDITION
     // =========================
 
     public boolean checkFinish(
@@ -291,12 +676,16 @@ public class InteractionMediator {
         boolean monkeyStunned
     ) {
 
-        if (!playerBounds.overlaps(
-            level.getExit()
+        if (exitBounds == null
+
+            || !playerBounds.overlaps(
+            exitBounds
         )) {
 
             return false;
         }
+
+        // Both levels require map.
 
         if (!inventory.hasMap()) {
 
@@ -307,7 +696,11 @@ public class InteractionMediator {
             return false;
         }
 
-        if (!monkeyStunned) {
+        // Only Level 1 requires monkey stun.
+
+        if (level.getStageIndex() == 0
+
+            && !monkeyStunned) {
 
             showMessage(
                 "Buat monyet stun terlebih dahulu!"
@@ -320,7 +713,7 @@ public class InteractionMediator {
     }
 
     // =========================
-    // RENDER CHEST DROPS
+    // RENDER REWARD DROPS
     // =========================
 
     public void renderDrops(
@@ -329,40 +722,58 @@ public class InteractionMediator {
     ) {
 
         float bounce =
+
             MathUtils.sin(
                 animationTime * 4f
             ) * 2f;
 
-        if (bananaDropVisible) {
+        for (RewardDrop drop : drops) {
 
-            batch.draw(
-                bananaImage,
-                bananaDrop.x,
-                bananaDrop.y + bounce,
-                bananaDrop.width,
-                bananaDrop.height
-            );
-        }
+            TextureRegion image =
 
-        if (heartDropVisible) {
+                switch (drop.reward) {
 
-            batch.draw(
-                level.getHeartImage(),
-                heartDrop.x,
-                heartDrop.y + bounce,
-                heartDrop.width,
-                heartDrop.height
-            );
+                    case BANANA ->
+                        bananaImage;
+
+                    case NUT ->
+                        level.getNutImage();
+
+                    case HEART ->
+                        level.getHeartImage();
+
+                    case COLLECTIBLE ->
+                        level.getCollectibleImage();
+
+                    default ->
+                        null;
+                };
+
+            if (image != null) {
+
+                batch.draw(
+                    image,
+
+                    drop.bounds.x,
+
+                    drop.bounds.y + bounce,
+
+                    drop.bounds.width,
+
+                    drop.bounds.height
+                );
+            }
         }
     }
 
     // =========================
-    // INTERACTION MESSAGE
+    // INTERACTION MESSAGES
     // =========================
 
     private void showMessage(String text) {
 
         message = text;
+
         messageTimer = 2f;
     }
 
@@ -375,24 +786,57 @@ public class InteractionMediator {
             return message;
         }
 
-        if (playerBounds.overlaps(
-            level.getExchangeTable()
-        ) && !inventory.hasMap()) {
+        // Exchange table hint.
 
-            return "E: Tukar "
+        if (exchangeBounds != null
+
+            && playerBounds.overlaps(
+            exchangeBounds
+        )
+
+            && !inventory.hasMap()) {
+
+            return "E: Tukar koin ("
+
+                + inventory.getCoins()
+
+                + "/"
+
                 + level.getCoinCost()
-                + " koin dengan peta";
+
+                + ")";
         }
 
-        for (Chest chest : level.getChests()) {
+        // Chest interaction hint.
 
-            if (!chest.isOpened()
-                && playerBounds.overlaps(
-                chest.getInteractionBounds()
+        for (
+            int i = 0;
+            i < level.getChests().size;
+            i++
+        ) {
+
+            Chest chest =
+                level.getChests().get(i);
+
+            if (chest.isOpened()) {
+
+                continue;
+            }
+
+            if (!playerBounds.overlaps(
+                chestBounds.get(i)
             )) {
 
-                return "E: Buka peti";
+                continue;
             }
+
+            if (level.getChestReward(chest)
+                == Level.ChestReward.NONE) {
+
+                continue;
+            }
+
+            return "E: Buka peti";
         }
 
         return "";
