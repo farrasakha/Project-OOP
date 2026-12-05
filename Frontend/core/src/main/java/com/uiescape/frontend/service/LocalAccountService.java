@@ -8,6 +8,8 @@ import com.uiescape.frontend.level.Level;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 
+import java.nio.charset.StandardCharsets;
+
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -22,7 +24,8 @@ public class LocalAccountService
     private static final String TAG =
         "LocalAccountService";
 
-    private static final int ITERATIONS = 600_000;
+    private static final int ITERATIONS =
+        600_000;
 
     private final Preferences preferences;
 
@@ -33,7 +36,7 @@ public class LocalAccountService
         HexFormat.of();
 
     // =========================
-    // INITIALIZATION
+    // CONSTRUCTOR
     // =========================
 
     public LocalAccountService() {
@@ -60,7 +63,7 @@ public class LocalAccountService
     private boolean validUsername(String username) {
 
         return username.matches(
-            "[a-z0-9_]{3,24}"
+            "[a-z0-9_]{3,20}"
         );
     }
 
@@ -70,12 +73,20 @@ public class LocalAccountService
 
             && password.length() >= 8
 
-            && password.length() <= 64;
+            && password.length() <= 64
+
+            && password.getBytes(
+            StandardCharsets.UTF_8
+        ).length <= 72
+
+            && password.indexOf('\0') < 0;
     }
 
     private String prefix(String username) {
 
-        return "account." + username + ".";
+        return "account."
+            + username
+            + ".";
     }
 
     private boolean accountExists(String username) {
@@ -109,13 +120,10 @@ public class LocalAccountService
         try {
 
             return SecretKeyFactory
-
                 .getInstance(
                     "PBKDF2WithHmacSHA256"
                 )
-
                 .generateSecret(spec)
-
                 .getEncoded();
 
         } finally {
@@ -142,7 +150,7 @@ public class LocalAccountService
 
             callback.complete(
                 null,
-                "Username harus 3-24 huruf, angka, atau _"
+                "Username harus 3-20 huruf, angka, atau _"
             );
 
             return;
@@ -152,7 +160,7 @@ public class LocalAccountService
 
             callback.complete(
                 null,
-                "Password harus 8-64 karakter"
+                "Password harus 8-64 karakter, maksimal 72 byte"
             );
 
             return;
@@ -170,16 +178,14 @@ public class LocalAccountService
 
         try {
 
-            byte[] salt =
-                new byte[16];
+            byte[] salt = new byte[16];
 
             random.nextBytes(salt);
 
-            byte[] hash =
-                hashPassword(
-                    password,
-                    salt
-                );
+            byte[] hash = hashPassword(
+                password,
+                salt
+            );
 
             String key =
                 prefix(account);
@@ -333,11 +339,10 @@ public class LocalAccountService
         String key =
             prefix(username);
 
-        int completed =
-            preferences.getInteger(
-                key + "completed",
-                0
-            );
+        int completed = preferences.getInteger(
+            key + "completed",
+            0
+        );
 
         completed = Math.max(
             0,
@@ -457,8 +462,6 @@ public class LocalAccountService
 
                 return;
             }
-
-            // Progress cannot decrease.
 
             int completed = Math.max(
                 previous.completedStages(),
