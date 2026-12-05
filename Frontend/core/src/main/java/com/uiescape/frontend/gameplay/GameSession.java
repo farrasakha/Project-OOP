@@ -2,7 +2,6 @@
 package com.uiescape.frontend.gameplay;
 
 import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.Input;
 
 import com.badlogic.gdx.graphics.Texture;
 
@@ -14,6 +13,7 @@ import com.badlogic.gdx.math.Rectangle;
 
 import com.badlogic.gdx.utils.Array;
 
+import com.uiescape.frontend.audio.AudioManager;
 import com.uiescape.frontend.player.Player;
 import com.uiescape.frontend.player.PlayerStats;
 
@@ -38,6 +38,8 @@ public class GameSession {
 
     private static final float BANANA_COOLDOWN = 0.25f;
     private static final float ACORN_COOLDOWN = 0.35f;
+
+    private AudioManager audioManager;
 
     private final SpriteBatch batch;
     private final Texture fruitSheet;
@@ -99,6 +101,12 @@ public class GameSession {
                 16, 16
             )
         );
+    }
+
+    public void setAudioManager(
+        AudioManager audioManager
+    ) {
+        this.audioManager = audioManager;
     }
 
     // =========================
@@ -426,6 +434,10 @@ public class GameSession {
                 type == ProjectileType.BANANA
                     ? BANANA_COOLDOWN
                     : ACORN_COOLDOWN;
+
+            if (audioManager != null) {
+                audioManager.playShootSound();
+            }
         }
 
         return fired;

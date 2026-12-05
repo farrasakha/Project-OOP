@@ -6,6 +6,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.GL20;
 
+import com.uiescape.frontend.audio.AudioManager;
 import com.uiescape.frontend.gameplay.GameSession;
 import com.uiescape.frontend.level.Level;
 import com.uiescape.frontend.player.PlayerStats;
@@ -13,16 +14,21 @@ import com.uiescape.frontend.state.GameManager;
 
 public class Main extends ApplicationAdapter {
 
-    // Enable only during development.
-    private static final boolean DEBUG_LEVEL_SELECT = true;
+    // Development shortcut.
+    private static final boolean DEBUG_LEVEL_SELECT =
+        true;
 
     private GameSession session;
     private GameHUD hud;
     private GameManager gameManager;
 
+    private AudioManager audioManager;
     private PlayerStats.Listener gameStateListener;
 
+    private GameManager.State previousAudioState;
+    private boolean applicationPaused;
     private int stageIndex;
+
     private boolean startingBananaWeapon;
 
     // =========================
@@ -32,7 +38,11 @@ public class Main extends ApplicationAdapter {
     @Override
     public void create() {
 
+        audioManager = new AudioManager();
+
         session = new GameSession();
+
+        session.setAudioManager(audioManager);
 
         hud = new GameHUD();
 
@@ -42,6 +52,8 @@ public class Main extends ApplicationAdapter {
             gameManager::onStatsChanged;
 
         gameManager.showMenu();
+
+        syncAudioState();
     }
 
     // =========================
@@ -56,11 +68,12 @@ public class Main extends ApplicationAdapter {
 
         clearStage();
 
-        // Check stage availability
         if (!Level.isReady(newStageIndex)) {
 
             Gdx.app.error(
+
                 "Main",
+
                 "Stage tidak tersedia: "
                     + newStageIndex
             );
@@ -72,30 +85,50 @@ public class Main extends ApplicationAdapter {
 
         stageIndex = newStageIndex;
 
-        // Level 2 always starts with banana weapon.
+        // Level 2 starts with banana.
+
         startingBananaWeapon =
+
             carryBananaWeapon
+
                 || stageIndex == 1;
 
-        // Initialize gameplay session
         session.loadStage(
+
             stageIndex,
+
             startingLives,
+
             startingBananaWeapon
         );
 
-        PlayerStats stats = session.getStats();
+        PlayerStats stats =
+            session.getStats();
 
-        // Register HUD observer
+        // HUD observer.
+
         hud.setStats(stats);
 
-        // Enter playing state
+        // Audio observer.
+
+        audioManager.attach(stats);
+
+        // Enter playing state.
+
         gameManager.startPlaying();
 
-        // Register game state observer
+        // Game state observer.
+
         stats.addListener(
             gameStateListener
         );
+
+        // Restart or next level begins
+        // a new gameplay music session.
+
+        audioManager.stopMusic();
+
+        previousAudioState = null;
     }
 
     // =========================
@@ -104,7 +137,8 @@ public class Main extends ApplicationAdapter {
 
     private void handleGameFlow() {
 
-        // Shortcut for Level 2 testing
+        // Level 2 testing shortcut.
+
         if (DEBUG_LEVEL_SELECT
 
             && gameManager.getState()
@@ -117,8 +151,11 @@ public class Main extends ApplicationAdapter {
             && Level.isReady(1)) {
 
             startStage(
+
                 1,
+
                 PlayerStats.MAX_LIVES,
+
                 true
             );
 
@@ -133,8 +170,11 @@ public class Main extends ApplicationAdapter {
             case START:
 
                 startStage(
+
                     0,
+
                     PlayerStats.MAX_LIVES,
+
                     false
                 );
 
@@ -143,8 +183,11 @@ public class Main extends ApplicationAdapter {
             case RESTART:
 
                 startStage(
+
                     stageIndex,
+
                     PlayerStats.MAX_LIVES,
+
                     startingBananaWeapon
                 );
 
@@ -165,6 +208,7 @@ public class Main extends ApplicationAdapter {
                 break;
 
             default:
+
                 break;
         }
     }
@@ -174,24 +218,107 @@ public class Main extends ApplicationAdapter {
     // =========================
 
     private void nextStage() {
-        int nextIndex = stageIndex + 1;
+
+        int nextIndex =
+            stageIndex + 1;
+
         if (!Level.isReady(nextIndex)) {
+
             clearStage();
+
             gameManager.showVictory();
+
             return;
         }
 
-        PlayerStats stats = session.getStats();
+        PlayerStats stats =
+            session.getStats();
+
         if (stats == null || stats.isDead()) {
+
             return;
         }
 
-        PlayerStats nextStats = stats.createNextStageStats();
+        PlayerStats nextStats =
+            stats.createNextStageStats();
+
         startStage(
+
             nextIndex,
+
             nextStats.getLives(),
+
             nextStats.hasBananaWeapon()
         );
+    }
+
+    // =========================
+    // AUDIO STATE SYNCHRONIZATION
+    // =========================
+
+    private void syncAudioState() {
+
+        if (audioManager == null
+
+            || gameManager == null
+
+            || applicationPaused) {
+
+            return;
+        }
+
+        GameManager.State currentState =
+            gameManager.getState();
+
+        if (currentState == previousAudioState) {
+
+            return;
+        }
+
+        switch (currentState) {
+
+            case MAIN_MENU:
+
+                audioManager.playMenuMusic();
+
+                break;
+
+            case PLAYING:
+
+                if (previousAudioState
+                    == GameManager.State.PAUSED) {
+
+                    audioManager.resumeMusic();
+
+                } else {
+
+                    audioManager.playGameplayMusic();
+                }
+
+                break;
+
+            case PAUSED:
+
+                audioManager.pauseMusic();
+
+                break;
+
+            case LEVEL_COMPLETE:
+
+            case GAME_OVER:
+
+            case VICTORY:
+
+                audioManager.stopMusic();
+
+                break;
+
+            default:
+
+                break;
+        }
+
+        previousAudioState = currentState;
     }
 
     // =========================
@@ -201,16 +328,26 @@ public class Main extends ApplicationAdapter {
     @Override
     public void render() {
 
+        if (applicationPaused) {
+
+            return;
+        }
+
         float delta = Math.min(
+
             Gdx.graphics.getDeltaTime(),
+
             0.05f
         );
 
-        // Clear screen
         Gdx.gl.glClearColor(
+
             0.15f,
+
             0.15f,
+
             0.2f,
+
             1f
         );
 
@@ -218,38 +355,103 @@ public class Main extends ApplicationAdapter {
             GL20.GL_COLOR_BUFFER_BIT
         );
 
-        // Handle current game state
+        // Handle menu and game state input.
+
         handleGameFlow();
 
-        // Update only when playing
+        // Pause music immediately if
+        // the game enters PAUSED state.
+
+        syncAudioState();
+
+        // Gameplay updates only when playing.
+
         if (gameManager.isPlaying()) {
 
             boolean levelCompleted =
                 session.update(delta);
 
             if (levelCompleted
+
                 && gameManager.isPlaying()) {
 
                 gameManager.completeLevel();
             }
         }
 
-        // Render gameplay
+        // Gameplay may have triggered
+        // GAME_OVER or LEVEL_COMPLETE.
+
+        syncAudioState();
+
+        // Gameplay rendering.
+
         if (session.hasStage()) {
 
             session.render();
 
             hud.renderPlaying(
+
                 stageIndex + 1,
+
                 session.getInteractionMessage()
             );
         }
 
-        // Render menu and state overlays
+        // Render state overlays.
+
         hud.renderOverlay(
+
             gameManager.getState(),
+
             stageIndex + 1
         );
+    }
+
+    // =========================
+    // APPLICATION PAUSE
+    // =========================
+
+    @Override
+    public void pause() {
+
+        applicationPaused = true;
+
+        if (audioManager != null) {
+
+            audioManager.pauseMusic();
+        }
+
+        if (gameManager != null
+
+            && gameManager.isPlaying()) {
+
+            gameManager.togglePause();
+        }
+    }
+
+    @Override
+    public void resume() {
+
+        applicationPaused = false;
+
+        if (gameManager == null
+
+            || audioManager == null) {
+
+            return;
+        }
+
+        if (gameManager.getState()
+            == GameManager.State.MAIN_MENU) {
+
+            audioManager.resumeMusic();
+        }
+
+        // Gameplay remains paused until
+        // the player explicitly resumes it.
+
+        syncAudioState();
     }
 
     // =========================
@@ -280,10 +482,15 @@ public class Main extends ApplicationAdapter {
     }
 
     // =========================
-    // RESOURCE CLEANUP
+    // STAGE CLEANUP
     // =========================
 
     private void clearStage() {
+
+        if (audioManager != null) {
+
+            audioManager.detach();
+        }
 
         if (hud != null) {
 
@@ -291,14 +498,15 @@ public class Main extends ApplicationAdapter {
         }
 
         if (session == null) {
+
             return;
         }
 
         PlayerStats stats =
             session.getStats();
 
-        // Remove old game state observer
         if (stats != null
+
             && gameStateListener != null) {
 
             stats.removeListener(
@@ -309,6 +517,10 @@ public class Main extends ApplicationAdapter {
         session.clearStage();
     }
 
+    // =========================
+    // APPLICATION CLEANUP
+    // =========================
+
     @Override
     public void dispose() {
 
@@ -317,14 +529,22 @@ public class Main extends ApplicationAdapter {
         if (session != null) {
 
             session.dispose();
+
             session = null;
         }
 
         if (hud != null) {
 
             hud.dispose();
+
             hud = null;
+        }
+
+        if (audioManager != null) {
+
+            audioManager.dispose();
+
+            audioManager = null;
         }
     }
 }
-
