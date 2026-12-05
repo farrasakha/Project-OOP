@@ -2,13 +2,10 @@ package com.uiescape.frontend;
 
 import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
-
 import com.badlogic.gdx.graphics.GL20;
 
 import com.uiescape.frontend.gameplay.GameSession;
-
 import com.uiescape.frontend.state.GameManager;
-
 import com.uiescape.frontend.service.LocalAccountService;
 
 public class Main extends ApplicationAdapter {
@@ -18,11 +15,9 @@ public class Main extends ApplicationAdapter {
     @Override
     public void create() {
 
-        GameSession session =
-            new GameSession();
+        GameSession session = new GameSession();
 
-        GameHUD hud =
-            new GameHUD();
+        GameHUD hud = new GameHUD();
 
         LocalAccountService accountService =
             new LocalAccountService();
@@ -66,10 +61,7 @@ public class Main extends ApplicationAdapter {
 
         if (gameManager != null) {
 
-            gameManager.resize(
-                width,
-                height
-            );
+            gameManager.resize(width, height);
         }
     }
 
