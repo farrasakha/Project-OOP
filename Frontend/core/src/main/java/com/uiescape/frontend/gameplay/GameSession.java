@@ -22,6 +22,8 @@ import com.uiescape.frontend.level.InventoryAdapter;
 import com.uiescape.frontend.level.EntityFactory.EnemyType;
 import com.uiescape.frontend.level.EntityFactory.EnemySpawn;
 
+import com.uiescape.frontend.input.InputHandler;
+
 import com.uiescape.frontend.enemy.Enemy;
 import com.uiescape.frontend.enemy.Monkey;
 import com.uiescape.frontend.enemy.Lizard;
@@ -316,6 +318,7 @@ public class GameSession {
         // Interaction Mediator.
 
         mediator.update(
+
             player.getBounds(),
             interactRequested,
             delta
@@ -354,10 +357,15 @@ public class GameSession {
         // Projectile movement and collision.
 
         projectiles.update(
+
             delta,
+
             player,
+
             stats,
+
             enemies,
+
             level
         );
 
@@ -387,9 +395,13 @@ public class GameSession {
         for (Enemy enemy : enemies) {
 
             enemy.attack(
+
                 player,
+
                 stats,
+
                 projectiles,
+
                 delta
             );
 
@@ -439,6 +451,26 @@ public class GameSession {
         shootPlayer(
             weapon.getProjectileType()
         );
+
+        // =========================
+        // LEVEL COMPLETION
+        // =========================
+
+        boolean monkeyStunned =
+            monkey != null
+                && monkey.isStunned();
+
+        boolean finished =
+            mediator.checkFinish(
+                player.getBounds(),
+                monkeyStunned
+            );
+
+        if (finished) {
+            return stats.markStageCompleted();
+        }
+
+        return false;
     }
 
     public boolean shootPlayer(
@@ -709,10 +741,10 @@ public class GameSession {
             level = null;
         }
 
+        inputHandler = null;
+        interactionRequested = false;
         mediator = null;
-
         stats = null;
-
         shootCooldown = 0f;
 
         animationTime = 0f;
@@ -727,13 +759,11 @@ public class GameSession {
     // =========================
 
     public void dispose() {
-
         clearStage();
 
         audio.dispose();
 
         batch.dispose();
-
         fruitSheet.dispose();
     }
 }
