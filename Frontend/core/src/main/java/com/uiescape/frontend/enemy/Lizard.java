@@ -19,11 +19,32 @@ public class Lizard extends Enemy {
 
     private final Animation<TextureRegion> walkRightAnimation;
 
+    // Original constructor: retained for Level 2.
+
     public Lizard(
         float x,
         float y,
         float minX,
         float maxX
+    ) {
+
+        this(
+            x,
+            y,
+            minX,
+            maxX,
+            1
+        );
+    }
+
+    // New constructor for Level 3.
+
+    public Lizard(
+        float x,
+        float y,
+        float minX,
+        float maxX,
+        int startDirection
     ) {
 
         super(
@@ -38,7 +59,8 @@ public class Lizard extends Enemy {
             new HorizontalPatrol(
                 minX,
                 maxX,
-                SPEED
+                SPEED,
+                startDirection
             ),
 
             new ContactDamage(1),
@@ -55,6 +77,8 @@ public class Lizard extends Enemy {
             18f,
             9f
         );
+
+        setFacingRight(startDirection >= 0);
 
         idleAnimation = loadSheet(
             "enemy/lizard/idle_sheet.png",
@@ -96,11 +120,10 @@ public class Lizard extends Enemy {
             animation = walkLeftAnimation;
         }
 
-        TextureRegion frame =
-            animation.getKeyFrame(
-                getAnimationTime(),
-                true
-            );
+        TextureRegion frame = animation.getKeyFrame(
+            getAnimationTime(),
+            true
+        );
 
         drawFrame(
             batch,

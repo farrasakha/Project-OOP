@@ -11,7 +11,9 @@ public class HorizontalPatrol implements MovementStrategy {
     private final float maxX;
     private final float speed;
 
-    private int direction = 1;
+    private int direction;
+
+    // Existing constructor for Level 2.
 
     public HorizontalPatrol(
         float minX,
@@ -19,9 +21,28 @@ public class HorizontalPatrol implements MovementStrategy {
         float speed
     ) {
 
+        this(
+            minX,
+            maxX,
+            speed,
+            1
+        );
+    }
+
+    // New constructor with configurable initial direction.
+
+    public HorizontalPatrol(
+        float minX,
+        float maxX,
+        float speed,
+        int startDirection
+    ) {
+
         this.minX = Math.min(minX, maxX);
         this.maxX = Math.max(minX, maxX);
         this.speed = speed;
+
+        direction = startDirection < 0 ? -1 : 1;
     }
 
     @Override
