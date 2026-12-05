@@ -9,7 +9,7 @@ public class PlayerStats {
     public static final float INVULNERABILITY = 1.5f;
 
     // =========================
-    // OBSERVER CONTRACTS
+    // OBSERVER CONTRACT
     // =========================
 
     public interface Listener {
@@ -38,11 +38,18 @@ public class PlayerStats {
     }
 
     public interface EventListener {
+
         void onEvent(
             PlayerStats stats,
             Event event
         );
     }
+
+    private final List<Listener> listeners =
+        new ArrayList<>();
+
+    private final List<EventListener> eventListeners =
+        new ArrayList<>();
 
     // =========================
     // PLAYER DATA
@@ -54,6 +61,7 @@ public class PlayerStats {
 
     private boolean bananaWeapon;
     private boolean nutWeapon;
+
     private boolean secretCollectible;
     private boolean hasMap;
 
@@ -64,11 +72,9 @@ public class PlayerStats {
 
     private float invulnerabilityTime;
 
-    private final List<Listener> listeners =
-        new ArrayList<>();
-
-    private final List<EventListener> eventListeners =
-        new ArrayList<>();
+    // =========================
+    // CONSTRUCTOR
+    // =========================
 
     public PlayerStats(int startingLives) {
 
@@ -79,7 +85,7 @@ public class PlayerStats {
     }
 
     // =========================
-    // GENERAL OBSERVER SYSTEM
+    // OBSERVER PATTERN
     // =========================
 
     public void addListener(Listener listener) {
@@ -97,10 +103,6 @@ public class PlayerStats {
 
         listeners.remove(listener);
     }
-
-    // =========================
-    // GAMEPLAY EVENT OBSERVER
-    // =========================
 
     public void addEventListener(
         EventListener listener
@@ -122,8 +124,7 @@ public class PlayerStats {
 
     private void notifyListeners(Event event) {
 
-        for (Listener listener :
-            new ArrayList<>(listeners)) {
+        for (Listener listener : new ArrayList<>(listeners)) {
 
             listener.onStatsChanged(this);
         }
@@ -148,7 +149,7 @@ public class PlayerStats {
 
         invulnerabilityTime = Math.max(
             0f,
-            invulnerabilityTime - delta
+            invulnerabilityTime - Math.max(0f, delta)
         );
     }
 
@@ -204,10 +205,6 @@ public class PlayerStats {
         return keys > 0;
     }
 
-    // =========================
-    // CHEST EVENT
-    // =========================
-
     public void notifyChestOpened() {
 
         notifyEvent(
@@ -221,7 +218,8 @@ public class PlayerStats {
 
     public boolean addLife() {
 
-        if (isDead() || lives >= MAX_LIVES) {
+        if (isDead()
+            || lives >= MAX_LIVES) {
 
             return false;
         }
@@ -272,13 +270,12 @@ public class PlayerStats {
     }
 
     // =========================
-    // WEAPON OWNERSHIP
+    // BANANA WEAPON
     // =========================
 
     public void unlockBananaWeapon() {
 
         if (bananaWeapon) {
-
             return;
         }
 
@@ -294,10 +291,23 @@ public class PlayerStats {
         );
     }
 
+    public boolean hasBananaWeapon() {
+
+        return bananaWeapon;
+    }
+
+    public boolean canAttack() {
+
+        return !isDead() && bananaWeapon;
+    }
+
+    // =========================
+    // ACORN WEAPON
+    // =========================
+
     public void unlockNutWeapon() {
 
         if (nutWeapon) {
-
             return;
         }
 
@@ -313,20 +323,23 @@ public class PlayerStats {
         );
     }
 
-    public boolean canAttack() {
+    public boolean hasNutWeapon() {
 
-        return !isDead()
-            && bananaWeapon;
+        return nutWeapon;
+    }
+
+    public boolean hasAcornWeapon() {
+
+        return nutWeapon;
     }
 
     public boolean canAttackWithNut() {
 
-        return !isDead()
-            && nutWeapon;
+        return !isDead() && nutWeapon;
     }
 
     // =========================
-    // ACTIVE WEAPON
+    // ACTIVE WEAPON SYSTEM
     // =========================
 
     public WeaponType getActiveWeapon() {
@@ -336,9 +349,10 @@ public class PlayerStats {
 
     public boolean switchWeapon() {
 
-        if (isDead()
-            || !bananaWeapon
-            || !nutWeapon) {
+        if (!bananaWeapon
+            || !nutWeapon
+            || isDead()
+            || stageCompleted) {
 
             return false;
         }
@@ -347,7 +361,6 @@ public class PlayerStats {
             activeWeapon == WeaponType.BANANA
 
                 ? WeaponType.ACORN
-
                 : WeaponType.BANANA;
 
         notifyListeners(
@@ -355,23 +368,6 @@ public class PlayerStats {
         );
 
         return true;
-    }
-
-    public boolean canAttackWithActiveWeapon() {
-
-        if (isDead()) {
-
-            return false;
-        }
-
-        return switch (activeWeapon) {
-
-            case BANANA -> bananaWeapon;
-
-            case ACORN -> nutWeapon;
-
-            case NONE -> false;
-        };
     }
 
     // =========================
@@ -392,8 +388,13 @@ public class PlayerStats {
         );
     }
 
+    public boolean hasSecretCollectible() {
+
+        return secretCollectible;
+    }
+
     // =========================
-    // MAP EXCHANGE
+    // MAP EXCHANGE SYSTEM
     // =========================
 
     public boolean exchangeMap(int cost) {
@@ -406,6 +407,7 @@ public class PlayerStats {
         }
 
         coins -= cost;
+
         hasMap = true;
 
         notifyListeners(
@@ -413,6 +415,11 @@ public class PlayerStats {
         );
 
         return true;
+    }
+
+    public boolean hasMap() {
+
+        return hasMap;
     }
 
     // =========================
@@ -447,6 +454,7 @@ public class PlayerStats {
     public PlayerStats createNextStageStats() {
 
         if (isDead()) {
+
             throw new IllegalStateException(
                 "Dead player cannot advance to the next stage"
             );
@@ -456,6 +464,7 @@ public class PlayerStats {
             new PlayerStats(lives);
 
         if (hasBananaWeapon()) {
+
             nextStats.unlockBananaWeapon();
         }
 
@@ -466,12 +475,18 @@ public class PlayerStats {
     // GETTERS
     // =========================
 
-    public int getLives() { return lives; }
-    public int getCoins() { return coins; }
-    public int getKeys() { return keys; }
-    public boolean hasBananaWeapon() { return bananaWeapon; }
-    public boolean hasNutWeapon() { return nutWeapon; }
-    public boolean hasAcornWeapon() { return nutWeapon; }
-    public boolean hasSecretCollectible() { return secretCollectible; }
-    public boolean hasMap() { return hasMap; }
+    public int getLives() {
+
+        return lives;
+    }
+
+    public int getCoins() {
+
+        return coins;
+    }
+
+    public int getKeys() {
+
+        return keys;
+    }
 }

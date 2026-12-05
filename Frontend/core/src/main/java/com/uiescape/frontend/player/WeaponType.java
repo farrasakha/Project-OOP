@@ -1,7 +1,9 @@
 package com.uiescape.frontend.player;
+
 import com.uiescape.frontend.projectiles.ProjectileType;
 
 public enum WeaponType {
+
     NONE(null),
     BANANA(ProjectileType.BANANA),
     ACORN(ProjectileType.ACORN);
