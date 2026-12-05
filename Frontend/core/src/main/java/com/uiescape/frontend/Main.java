@@ -337,5 +337,8 @@ public class Main extends ApplicationAdapter {
             hud = null;
         }
     }
+
+    player.updateDamageEffect(delta, stats);
+    stats.update(delta);
 }
 
