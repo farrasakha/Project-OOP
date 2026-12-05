@@ -290,30 +290,29 @@ public class GameSession {
     // =========================
 
     private void handleShooting() {
+        if (player.isWeaponSwitchRequested()) {
+            stats.switchWeapon();
+        }
+
         if (player.isAttackRequested(stats)) {
-            shootPlayer(ProjectileType.BANANA);
-        } else if (player.isNutAttackRequested(stats)) {
-            shootPlayer(ProjectileType.ACORN);
+            ProjectileType activeProjectile = stats.getActiveWeapon().getProjectileType();
+            shootPlayer(activeProjectile);
         }
     }
 
+
     public boolean shootPlayer(ProjectileType type) {
         if (!hasStage()
+            || stats == null
             || stats.isDead()
             || shootCooldown > 0f
-            || type == null) {
+            || type == null)
+        {
             return false;
         }
 
-        if (type == ProjectileType.BANANA
-            && !stats.canAttack()) {
-            return false;
-        }
-
-        if (type == ProjectileType.ACORN
-            && !stats.canAttackWithNut()) {
-            return false;
-        }
+        if (!stats.canAttackWithActiveWeapon()) { return false; }
+        if (type != stats.getActiveWeapon().getProjectileType()) { return false; }
 
         float x = player.getShootX() + (10f - type.getWidth()) / 2f;
         float y = player.getShootY() + (10f - type.getHeight()) / 2f;
@@ -331,8 +330,7 @@ public class GameSession {
             shootCooldown =
                 type == ProjectileType.BANANA
                     ? BANANA_COOLDOWN
-                    : ACORN_COOLDOWN
-            ;
+                    : ACORN_COOLDOWN;
         }
 
         return fired;

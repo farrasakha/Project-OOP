@@ -222,12 +222,12 @@ public class Player {
     }
 
     public boolean isAttackRequested(PlayerStats stats) {
-        return stats.canAttack() && Gdx.input.isKeyJustPressed(Input.Keys.SPACE);
+        return stats.canAttackWithActiveWeapon()
+            && Gdx.input.isKeyJustPressed(Input.Keys.SPACE);
     }
 
-    public boolean isNutAttackRequested(PlayerStats stats) {
-        return stats.canAttackWithNut()
-            && Gdx.input.isKeyJustPressed(Input.Keys.Q);
+    public boolean isWeaponSwitchRequested() {
+        return Gdx.input.isKeyJustPressed(Input.Keys.Q);
     }
 
     public void dispose() {
