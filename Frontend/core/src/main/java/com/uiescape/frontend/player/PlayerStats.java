@@ -1,5 +1,7 @@
 package com.uiescape.frontend.player;
 
+import com.uiescape.frontend.level.MapKeys;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -32,17 +34,14 @@ public class PlayerStats {
         WEAPON_SWITCHED,
 
         MAP_ACQUIRED,
+        MAP_PICKUP_COLLECTED,
         SECRET_COLLECTIBLE_ACQUIRED,
 
         STAGE_COMPLETED
     }
 
     public interface EventListener {
-
-        void onEvent(
-            PlayerStats stats,
-            Event event
-        );
+        void onEvent(PlayerStats stats, Event event);
     }
 
     private final List<Listener> listeners =
@@ -64,6 +63,9 @@ public class PlayerStats {
 
     private boolean secretCollectible;
     private boolean hasMap;
+
+    // Level 3 map collection.
+    private int collectedMaps;
 
     private boolean stageCompleted;
 
@@ -94,19 +96,15 @@ public class PlayerStats {
             && !listeners.contains(listener)) {
 
             listeners.add(listener);
-
             listener.onStatsChanged(this);
         }
     }
 
     public void removeListener(Listener listener) {
-
         listeners.remove(listener);
     }
 
-    public void addEventListener(
-        EventListener listener
-    ) {
+    public void addEventListener(EventListener listener) {
 
         if (listener != null
             && !eventListeners.contains(listener)) {
@@ -115,17 +113,13 @@ public class PlayerStats {
         }
     }
 
-    public void removeEventListener(
-        EventListener listener
-    ) {
-
+    public void removeEventListener(EventListener listener) {
         eventListeners.remove(listener);
     }
 
     private void notifyListeners(Event event) {
 
         for (Listener listener : new ArrayList<>(listeners)) {
-
             listener.onStatsChanged(this);
         }
 
@@ -154,7 +148,6 @@ public class PlayerStats {
     }
 
     public boolean isInvulnerable() {
-
         return invulnerabilityTime > 0f;
     }
 
@@ -166,9 +159,7 @@ public class PlayerStats {
 
         coins++;
 
-        notifyListeners(
-            Event.COIN_COLLECTED
-        );
+        notifyListeners(Event.COIN_COLLECTED);
     }
 
     // =========================
@@ -179,37 +170,28 @@ public class PlayerStats {
 
         keys++;
 
-        notifyListeners(
-            Event.KEY_COLLECTED
-        );
+        notifyListeners(Event.KEY_COLLECTED);
     }
 
     public boolean useKey() {
 
         if (keys <= 0) {
-
             return false;
         }
 
         keys--;
 
-        notifyListeners(
-            Event.KEY_USED
-        );
+        notifyListeners(Event.KEY_USED);
 
         return true;
     }
 
     public boolean hasKey() {
-
         return keys > 0;
     }
 
     public void notifyChestOpened() {
-
-        notifyEvent(
-            Event.CHEST_OPENED
-        );
+        notifyEvent(Event.CHEST_OPENED);
     }
 
     // =========================
@@ -218,17 +200,13 @@ public class PlayerStats {
 
     public boolean addLife() {
 
-        if (isDead()
-            || lives >= MAX_LIVES) {
-
+        if (isDead() || lives >= MAX_LIVES) {
             return false;
         }
 
         lives++;
 
-        notifyListeners(
-            Event.HEART_COLLECTED
-        );
+        notifyListeners(Event.HEART_COLLECTED);
 
         return true;
     }
@@ -247,25 +225,18 @@ public class PlayerStats {
             lives - amount
         );
 
-        invulnerabilityTime =
-            INVULNERABILITY;
+        invulnerabilityTime = INVULNERABILITY;
 
-        notifyListeners(
-            Event.DAMAGE_TAKEN
-        );
+        notifyListeners(Event.DAMAGE_TAKEN);
 
         if (isDead()) {
-
-            notifyEvent(
-                Event.GAME_OVER
-            );
+            notifyEvent(Event.GAME_OVER);
         }
 
         return true;
     }
 
     public boolean isDead() {
-
         return lives <= 0;
     }
 
@@ -282,22 +253,17 @@ public class PlayerStats {
         bananaWeapon = true;
 
         if (activeWeapon == WeaponType.NONE) {
-
             activeWeapon = WeaponType.BANANA;
         }
 
-        notifyListeners(
-            Event.BANANA_UNLOCKED
-        );
+        notifyListeners(Event.BANANA_UNLOCKED);
     }
 
     public boolean hasBananaWeapon() {
-
         return bananaWeapon;
     }
 
     public boolean canAttack() {
-
         return !isDead() && bananaWeapon;
     }
 
@@ -314,27 +280,21 @@ public class PlayerStats {
         nutWeapon = true;
 
         if (activeWeapon == WeaponType.NONE) {
-
             activeWeapon = WeaponType.ACORN;
         }
 
-        notifyListeners(
-            Event.ACORN_UNLOCKED
-        );
+        notifyListeners(Event.ACORN_UNLOCKED);
     }
 
     public boolean hasNutWeapon() {
-
         return nutWeapon;
     }
 
     public boolean hasAcornWeapon() {
-
         return nutWeapon;
     }
 
     public boolean canAttackWithNut() {
-
         return !isDead() && nutWeapon;
     }
 
@@ -343,8 +303,21 @@ public class PlayerStats {
     // =========================
 
     public WeaponType getActiveWeapon() {
-
         return activeWeapon;
+    }
+
+    public boolean canAttackWithActiveWeapon() {
+
+        return !isDead()
+            && !stageCompleted
+            && switch (activeWeapon) {
+
+            case BANANA -> bananaWeapon;
+
+            case ACORN -> nutWeapon;
+
+            case NONE -> false;
+        };
     }
 
     public boolean switchWeapon() {
@@ -359,13 +332,10 @@ public class PlayerStats {
 
         activeWeapon =
             activeWeapon == WeaponType.BANANA
-
                 ? WeaponType.ACORN
                 : WeaponType.BANANA;
 
-        notifyListeners(
-            Event.WEAPON_SWITCHED
-        );
+        notifyListeners(Event.WEAPON_SWITCHED);
 
         return true;
     }
@@ -377,7 +347,6 @@ public class PlayerStats {
     public void unlockSecretCollectible() {
 
         if (secretCollectible) {
-
             return;
         }
 
@@ -389,12 +358,11 @@ public class PlayerStats {
     }
 
     public boolean hasSecretCollectible() {
-
         return secretCollectible;
     }
 
     // =========================
-    // MAP EXCHANGE SYSTEM
+    // MAP EXCHANGE: LEVEL 1 & 2
     // =========================
 
     public boolean exchangeMap(int cost) {
@@ -410,16 +378,45 @@ public class PlayerStats {
 
         hasMap = true;
 
-        notifyListeners(
-            Event.MAP_ACQUIRED
-        );
+        notifyListeners(Event.MAP_ACQUIRED);
 
         return true;
     }
 
     public boolean hasMap() {
-
         return hasMap;
+    }
+
+    // =========================
+    // MAP PICKUPS: LEVEL 3
+    // =========================
+
+    public boolean collectMapPickup() {
+
+        if (isDead()
+            || stageCompleted
+            || collectedMaps >= MapKeys.REQUIRED_MAP_PICKUPS) {
+
+            return false;
+        }
+
+        collectedMaps++;
+
+        notifyListeners(
+            Event.MAP_PICKUP_COLLECTED
+        );
+
+        return true;
+    }
+
+    public int getCollectedMaps() {
+        return collectedMaps;
+    }
+
+    public boolean hasCollectedAllMaps() {
+
+        return collectedMaps
+            >= MapKeys.REQUIRED_MAP_PICKUPS;
     }
 
     // =========================
@@ -429,21 +426,17 @@ public class PlayerStats {
     public boolean markStageCompleted() {
 
         if (stageCompleted || isDead()) {
-
             return false;
         }
 
         stageCompleted = true;
 
-        notifyListeners(
-            Event.STAGE_COMPLETED
-        );
+        notifyListeners(Event.STAGE_COMPLETED);
 
         return true;
     }
 
     public boolean isStageCompleted() {
-
         return stageCompleted;
     }
 
@@ -464,7 +457,6 @@ public class PlayerStats {
             new PlayerStats(lives);
 
         if (hasBananaWeapon()) {
-
             nextStats.unlockBananaWeapon();
         }
 
@@ -476,17 +468,14 @@ public class PlayerStats {
     // =========================
 
     public int getLives() {
-
         return lives;
     }
 
     public int getCoins() {
-
         return coins;
     }
 
     public int getKeys() {
-
         return keys;
     }
 }

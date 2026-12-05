@@ -15,12 +15,7 @@ import java.util.Set;
 public class AudioManager implements PlayerStats.EventListener {
 
     private static final String TAG = "AudioManager";
-
     private static final String AUDIO_PATH = "audio/";
-
-    // =========================
-    // AUDIO RESOURCES
-    // =========================
 
     private final Map<String, Sound> sounds =
         new HashMap<>();
@@ -33,7 +28,6 @@ public class AudioManager implements PlayerStats.EventListener {
     private boolean musicPaused;
 
     private float musicVolume = 0.35f;
-
     private float soundVolume = 0.70f;
 
     // =========================
@@ -46,8 +40,7 @@ public class AudioManager implements PlayerStats.EventListener {
             return;
         }
 
-        // All screens and levels use bgm.mp3.
-        // Do not reload music during state transitions.
+        // All levels use the same background music.
 
         if (currentMusic != null) {
 
@@ -81,7 +74,6 @@ public class AudioManager implements PlayerStats.EventListener {
             currentMusic.setVolume(musicVolume);
 
             if (!musicPaused) {
-
                 currentMusic.play();
             }
 
@@ -98,7 +90,7 @@ public class AudioManager implements PlayerStats.EventListener {
     }
 
     // =========================
-    // PAUSE AND RESUME MUSIC
+    // PAUSE AND RESUME
     // =========================
 
     public void setMusicPaused(boolean paused) {
@@ -120,7 +112,6 @@ public class AudioManager implements PlayerStats.EventListener {
     }
 
     public boolean isMusicPaused() {
-
         return musicPaused;
     }
 
@@ -178,7 +169,7 @@ public class AudioManager implements PlayerStats.EventListener {
             case "game_over" ->
                 "game_over.mp3";
 
-            // No separate assets available yet.
+            // No dedicated sound assets yet.
 
             case "click", "hurt", "stun",
                  "switch_weapon", "exchange",
@@ -205,7 +196,6 @@ public class AudioManager implements PlayerStats.EventListener {
         Sound cached = sounds.get(filename);
 
         if (cached != null) {
-
             return cached;
         }
 
@@ -265,7 +255,6 @@ public class AudioManager implements PlayerStats.EventListener {
         Sound sound = loadSound(filename);
 
         if (sound != null) {
-
             sound.play(soundVolume);
         }
     }
@@ -283,39 +272,34 @@ public class AudioManager implements PlayerStats.EventListener {
         switch (event) {
 
             case COIN_COLLECTED ->
-
                 playSfx("coin");
 
             case KEY_COLLECTED ->
-
                 playSfx("key");
 
             case CHEST_OPENED ->
-
                 playSfx("chest");
 
             case HEART_COLLECTED ->
-
                 playSfx("heal");
 
             case BANANA_UNLOCKED, ACORN_UNLOCKED ->
-
                 playSfx("weapon_unlock");
 
-            case SECRET_COLLECTIBLE_ACQUIRED ->
+            // Level 3 map pickup sound.
+            case MAP_PICKUP_COLLECTED ->
+                playSfx("collection_pick");
 
+            case SECRET_COLLECTIBLE_ACQUIRED ->
                 playSfx("achievement");
 
             case STAGE_COMPLETED ->
-
                 playSfx("level_complete");
 
             case GAME_OVER ->
-
                 playSfx("game_over");
 
             default -> {
-
                 // No dedicated sound for this event.
             }
         }
@@ -333,7 +317,6 @@ public class AudioManager implements PlayerStats.EventListener {
         );
 
         if (currentMusic != null) {
-
             currentMusic.setVolume(musicVolume);
         }
     }
@@ -347,12 +330,10 @@ public class AudioManager implements PlayerStats.EventListener {
     }
 
     public float getMusicVolume() {
-
         return musicVolume;
     }
 
     public float getSoundVolume() {
-
         return soundVolume;
     }
 
@@ -365,7 +346,6 @@ public class AudioManager implements PlayerStats.EventListener {
         stopMusic();
 
         for (Sound sound : sounds.values()) {
-
             sound.dispose();
         }
 
