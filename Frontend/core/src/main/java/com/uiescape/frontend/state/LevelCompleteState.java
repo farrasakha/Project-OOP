@@ -1,19 +1,22 @@
 package com.uiescape.frontend.state;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Color;
-
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 
-public class LevelCompleteState extends UiState {
+import com.uiescape.frontend.ui.MenuRenderer;
+
+public class LevelCompleteState implements GameState {
+
+    private final GameManager manager;
 
     private float elapsed;
 
     private Label statusLabel;
 
     public LevelCompleteState(GameManager manager) {
-
-        super(manager);
+        this.manager = manager;
     }
 
     @Override
@@ -23,59 +26,63 @@ public class LevelCompleteState extends UiState {
 
         manager.getAudio().setMusicPaused(true);
 
-        super.enter();
-    }
+        MenuRenderer ui = manager.getMenu();
 
-    @Override
-    protected void build() {
+        ui.activate();
 
-        label(
+        ui.label(
             "STAGE "
                 + (manager.getStageIndex() + 1)
-                + " SELESAI!",
-            100, 294,
-            440, 45,
-            1.9f,
-            Color.WHITE
+                + " COMPLETE!",
+            290, 580,
+            700, 95,
+            2f,
+            Color.NAVY
         );
 
-        button(
-            "next_level",
+        ui.button(
+            "button_next_level",
             "NEXT LEVEL",
-            150, 221,
-            160, 53,
+            280, 410,
+            340, 105,
             manager::nextLevel
         );
 
-        button(
-            "main_menu",
+        ui.button(
+            "button_main_menu",
             "MAIN MENU",
-            330, 221,
-            160, 53,
+            660, 410,
+            340, 105,
             manager::showMenu
         );
 
-        statusLabel = label(
-            manager.getSaveStatus(),
-            130, 190,
-            380, 25,
-            0.9f,
-            Color.WHITE
+        statusLabel = ui.label(
+            "",
+            290, 525,
+            700, 50,
+            0.8f,
+            Color.NAVY
         );
     }
 
     @Override
     public void handleInput(float delta) {
 
-        if (pressed(Input.Keys.ENTER)) {
+        if (Gdx.input.isKeyJustPressed(
+            Input.Keys.ENTER
+        )) {
 
             manager.nextLevel();
 
-        } else if (pressed(Input.Keys.M)) {
+        } else if (Gdx.input.isKeyJustPressed(
+            Input.Keys.M
+        )) {
 
             manager.showMenu();
 
-        } else if (pressed(Input.Keys.S)) {
+        } else if (Gdx.input.isKeyJustPressed(
+            Input.Keys.S
+        )) {
 
             manager.retrySave();
         }
@@ -84,11 +91,10 @@ public class LevelCompleteState extends UiState {
     @Override
     public void update(float delta) {
 
-        super.update(delta);
-
         elapsed += delta;
 
-        String message = manager.getMenuMessage();
+        String message =
+            manager.getMenuMessage();
 
         statusLabel.setText(
             message.isEmpty()
@@ -98,11 +104,11 @@ public class LevelCompleteState extends UiState {
     }
 
     @Override
-    protected void renderBackground() {
+    public void render() {
 
-        manager.getMenuRenderer().renderTravel(
-            stage.getViewport(),
-            elapsed + 5f
+        manager.getMenu().render(
+            MenuRenderer.Mode.JOURNEY,
+            elapsed
         );
     }
 }

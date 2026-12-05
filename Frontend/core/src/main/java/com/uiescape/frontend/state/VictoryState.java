@@ -1,17 +1,21 @@
 package com.uiescape.frontend.state;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Color;
-
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 
-public class VictoryState extends UiState {
+import com.uiescape.frontend.ui.MenuRenderer;
 
+public class VictoryState implements GameState {
+
+    private final GameManager manager;
+
+    private Label achievementLabel;
     private Label statusLabel;
 
     public VictoryState(GameManager manager) {
-
-        super(manager);
+        this.manager = manager;
     }
 
     @Override
@@ -21,62 +25,55 @@ public class VictoryState extends UiState {
 
         manager.getAudio().playSfx("victory");
 
-        super.enter();
-    }
+        MenuRenderer ui = manager.getMenu();
 
-    @Override
-    protected void build() {
+        ui.activate();
 
-        label(
+        ui.label(
             "VICTORY!",
-            155, 245,
-            330, 50,
-            2.4f,
+            340, 530,
+            600, 130,
+            2.6f,
             Color.GOLD
         );
 
-        label(
-            "You escaped UI!",
-            155, 210,
-            330, 30,
-            1.2f,
+        ui.label(
+            "Congratulations!",
+            340, 455,
+            600, 70,
+            1.4f,
             Color.WHITE
         );
 
-        label(
-            "Congratulations, "
-                + manager.getUsername() + "!",
-            155, 175,
-            330, 30,
-            0.95f,
+        ui.label(
+            "You completed UI Escape!",
+            340, 395,
+            600, 60,
+            1f,
             Color.WHITE
         );
 
-        label(
-            manager.getSession().getStats() != null
-                && manager.getSession()
-                .getStats().hasSecretCollectible()
-                ? "Hidden Treasure found!"
-                : "All stages completed!",
-            155, 143,
-            330, 27,
+        achievementLabel = ui.label(
+            "",
+            340, 320,
+            600, 60,
             0.9f,
             Color.GOLD
         );
 
-        button(
-            "main_menu",
+        ui.button(
+            "button_main_menu",
             "MAIN MENU",
-            240, 80,
-            160, 53,
+            450, 170,
+            380, 115,
             manager::showMenu
         );
 
-        statusLabel = label(
+        statusLabel = ui.label(
             "",
-            140, 35,
-            360, 30,
-            0.85f,
+            330, 65,
+            620, 70,
+            0.8f,
             Color.WHITE
         );
     }
@@ -84,12 +81,17 @@ public class VictoryState extends UiState {
     @Override
     public void handleInput(float delta) {
 
-        if (pressed(Input.Keys.ENTER)
-            || pressed(Input.Keys.ESCAPE)) {
+        if (Gdx.input.isKeyJustPressed(
+            Input.Keys.ENTER
+        ) || Gdx.input.isKeyJustPressed(
+            Input.Keys.ESCAPE
+        )) {
 
             manager.showMenu();
 
-        } else if (pressed(Input.Keys.S)) {
+        } else if (Gdx.input.isKeyJustPressed(
+            Input.Keys.S
+        )) {
 
             manager.retrySave();
         }
@@ -98,10 +100,23 @@ public class VictoryState extends UiState {
     @Override
     public void update(float delta) {
 
-        super.update(delta);
+        achievementLabel.setText(
+            manager.getProgress().hiddenTreasure()
+                ? "Achievement: Hidden Treasure"
+                : "All stages completed!"
+        );
 
         statusLabel.setText(
             manager.getSaveStatus()
+        );
+    }
+
+    @Override
+    public void render() {
+
+        manager.getMenu().render(
+            MenuRenderer.Mode.MENU,
+            0f
         );
     }
 }

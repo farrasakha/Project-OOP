@@ -1,49 +1,372 @@
 package com.uiescape.frontend.ui;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
-
-import com.badlogic.gdx.graphics.g2d.SpriteBatch;
-
+import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.math.MathUtils;
-import com.badlogic.gdx.utils.viewport.Viewport;
+import com.badlogic.gdx.scenes.scene2d.Stage;
+import com.badlogic.gdx.scenes.scene2d.ui.Label;
+import com.badlogic.gdx.utils.Align;
+import com.badlogic.gdx.utils.viewport.FitViewport;
+
+import com.uiescape.frontend.audio.AudioManager;
 
 public class MenuRenderer {
 
-    public static final float WIDTH = 640f;
-    public static final float HEIGHT = 360f;
+    public static final float WIDTH = 1280f;
+    public static final float HEIGHT = 720f;
 
-    private final MenuAssets assets;
-
-    private final SpriteBatch batch =
-        new SpriteBatch();
-
-    public MenuRenderer(MenuAssets assets) {
-
-        this.assets = assets;
+    public enum Mode {
+        MENU,
+        OVERLAY,
+        JOURNEY
     }
 
-    private void begin(Viewport viewport) {
+    private final MenuAssets assets;
+    private final AudioManager audio;
+    private final Stage stage;
 
-        viewport.apply();
+    public MenuRenderer(AudioManager audio) {
+
+        this.audio = audio;
+
+        assets = new MenuAssets();
+
+        stage = new Stage(
+            new FitViewport(WIDTH, HEIGHT)
+        );
+
+        resize(
+            Gdx.graphics.getWidth(),
+            Gdx.graphics.getHeight()
+        );
+    }
+
+    public void activate() {
+        Gdx.input.setInputProcessor(stage);
+    }
+
+    public void clear() {
+
+        if (Gdx.input.getInputProcessor() == stage) {
+            Gdx.input.setInputProcessor(null);
+        }
+
+        stage.clear();
+    }
+
+    public Stage getStage() {
+        return stage;
+    }
+
+    public MenuAssets getAssets() {
+        return assets;
+    }
+
+    // =========================
+    // UI COMPONENTS
+    // =========================
+
+    public PixelButton button(
+        String assetName,
+        String text,
+        float x,
+        float y,
+        float width,
+        float height,
+        Runnable action
+    ) {
+
+        PixelButton button = new PixelButton(
+            assets,
+            assetName,
+            text,
+            () -> {
+
+                audio.playSfx("click");
+                action.run();
+            }
+        );
+
+        button.setBounds(
+            x, y, width, height
+        );
+
+        stage.addActor(button);
+
+        return button;
+    }
+
+    public Label label(
+        String text,
+        float x,
+        float y,
+        float width,
+        float height,
+        float scale,
+        Color color
+    ) {
+
+        Label label = new Label(
+            text,
+            new Label.LabelStyle(
+                assets.getFont(),
+                color
+            )
+        );
+
+        label.setAlignment(Align.center);
+        label.setWrap(true);
+        label.setFontScale(scale);
+
+        label.setBounds(
+            x, y, width, height
+        );
+
+        stage.addActor(label);
+
+        return label;
+    }
+
+    // =========================
+    // UPDATE AND RESIZE
+    // =========================
+
+    public void update(float delta) {
+        stage.act(delta);
+    }
+
+    public void resize(int width, int height) {
+
+        stage.getViewport().update(
+            width, height, true
+        );
+    }
+
+    // =========================
+    // RENDER
+    // =========================
+
+    public void render(
+        Mode mode,
+        float elapsed
+    ) {
+
+        stage.getViewport().apply();
+
+        Batch batch = stage.getBatch();
 
         batch.setProjectionMatrix(
-            viewport.getCamera().combined
+            stage.getCamera().combined
         );
 
         batch.begin();
-
         batch.setColor(Color.WHITE);
-    }
 
-    private void end() {
+        switch (mode) {
 
-        batch.setColor(Color.WHITE);
+            case MENU ->
+                drawMenuBackground(batch);
+
+            case OVERLAY ->
+                drawOverlay(batch);
+
+            case JOURNEY ->
+                drawJourney(batch, elapsed);
+        }
 
         batch.end();
+
+        stage.draw();
     }
 
-    private void fill(
+    private void drawMenuBackground(Batch batch) {
+
+        drawSolid(
+            batch,
+            new Color(0.20f, 0.34f, 0.22f, 1f),
+            0, 0, WIDTH, HEIGHT
+        );
+
+        Texture background =
+            assets.getTexture("start_screen_background");
+
+        if (background != null) {
+
+            batch.draw(
+                background,
+                0, 0, WIDTH, HEIGHT
+            );
+        }
+
+        // Dark central panel.
+        drawSolid(
+            batch,
+            new Color(0.04f, 0.11f, 0.07f, 0.88f),
+            300f, 25f,
+            680f, 670f
+        );
+    }
+
+    private void drawOverlay(Batch batch) {
+
+        drawSolid(
+            batch,
+            new Color(0f, 0f, 0f, 0.65f),
+            0, 0, WIDTH, HEIGHT
+        );
+
+        drawSolid(
+            batch,
+            new Color(0.08f, 0.15f, 0.10f, 0.95f),
+            330f, 85f,
+            620f, 550f
+        );
+    }
+
+    // =========================
+    // JOURNEY ANIMATION
+    // =========================
+
+    private void drawJourney(
+        Batch batch,
+        float elapsed
+    ) {
+
+        drawSolid(
+            batch,
+            new Color(0.42f, 0.75f, 0.94f, 1f),
+            0, 0, WIDTH, HEIGHT
+        );
+
+        // Moving clouds.
+
+        float cloudX =
+            1280f - (elapsed * 35f) % 1700f;
+
+        drawAsset(
+            batch,
+            "clouds",
+            cloudX,
+            535f,
+            300f,
+            130f
+        );
+
+        float secondCloudX =
+            700f - (elapsed * 24f) % 1700f;
+
+        if (secondCloudX < -300f) {
+            secondCloudX += 1700f;
+        }
+
+        drawAsset(
+            batch,
+            "clouds",
+            secondCloudX,
+            435f,
+            260f,
+            110f
+        );
+
+        // Earth platform.
+
+        if (assets.hasTexture("earth_platform")) {
+
+            drawAsset(
+                batch,
+                "earth_platform",
+                0f, -30f,
+                WIDTH, 300f
+            );
+
+        } else {
+
+            drawSolid(
+                batch,
+                new Color(0.35f, 0.63f, 0.24f, 1f),
+                0f, 0f,
+                WIDTH, 180f
+            );
+        }
+
+        // Moving bus.
+
+        float busX =
+            330f + (elapsed * 115f) % 420f;
+
+        float busY =
+            180f + MathUtils.sin(elapsed * 7f) * 2f;
+
+        // Moving smoke.
+
+        float smokeOffset =
+            (elapsed * 55f) % 90f;
+
+        drawAsset(
+            batch,
+            "smoke",
+            busX - 170f - smokeOffset,
+            busY + 15f,
+            200f,
+            85f
+        );
+
+        if (assets.hasTexture("bus")) {
+
+            drawAsset(
+                batch,
+                "bus",
+                busX,
+                busY,
+                350f,
+                175f
+            );
+
+        } else {
+
+            drawSolid(
+                batch,
+                Color.GOLD,
+                busX,
+                busY,
+                300f,
+                110f
+            );
+        }
+    }
+
+    // =========================
+    // DRAWING HELPERS
+    // =========================
+
+    private void drawAsset(
+        Batch batch,
+        String name,
+        float x,
+        float y,
+        float width,
+        float height
+    ) {
+
+        Texture texture =
+            assets.getTexture(name);
+
+        if (texture != null) {
+
+            batch.setColor(Color.WHITE);
+
+            batch.draw(
+                texture,
+                x, y,
+                width, height
+            );
+        }
+    }
+
+    private void drawSolid(
+        Batch batch,
         Color color,
         float x,
         float y,
@@ -55,163 +378,18 @@ public class MenuRenderer {
 
         batch.draw(
             assets.getWhiteTexture(),
-            x,
-            y,
-            width,
-            height
+            x, y,
+            width, height
         );
 
         batch.setColor(Color.WHITE);
     }
 
-    private void image(
-        String name,
-        float x,
-        float y,
-        float width,
-        float height
-    ) {
-
-        Texture texture = assets.get(name);
-
-        if (texture != null) {
-
-            batch.draw(
-                texture,
-                x,
-                y,
-                width,
-                height
-            );
-        }
-    }
-
-    public void renderMenu(Viewport viewport) {
-
-        begin(viewport);
-
-        fill(
-            Color.FOREST,
-            0, 0,
-            WIDTH, HEIGHT
-        );
-
-        image(
-            "background",
-            0, 0,
-            WIDTH, HEIGHT
-        );
-
-        // Dark panel behind the form and buttons.
-
-        fill(
-            new Color(0.05f, 0.10f, 0.06f, 0.78f),
-            155, 20,
-            330, 320
-        );
-
-        end();
-    }
-
-    public void renderOverlay(Viewport viewport) {
-
-        begin(viewport);
-
-        fill(
-            new Color(0f, 0f, 0f, 0.65f),
-            0, 0,
-            WIDTH, HEIGHT
-        );
-
-        fill(
-            new Color(0.12f, 0.22f, 0.14f, 0.95f),
-            165, 65,
-            310, 230
-        );
-
-        end();
-    }
-
-    public void renderTravel(
-        Viewport viewport,
-        float time
-    ) {
-
-        begin(viewport);
-
-        fill(
-            new Color(0.42f, 0.77f, 0.94f, 1f),
-            0, 0,
-            WIDTH, HEIGHT
-        );
-
-        // Moving clouds.
-
-        float cloudX =
-            ((time * 20f) % 850f) - 210f;
-
-        image("cloud", cloudX, 245, 190, 95);
-
-        image(
-            "cloud",
-            ((cloudX + 425f + 210f) % 850f) - 210f,
-            205,
-            160,
-            80
-        );
-
-        // Grass platform.
-
-        image(
-            "earth",
-            0, -10,
-            WIDTH, 150
-        );
-
-        // Bus movement and subtle bouncing.
-
-        float busX =
-            ((time * 65f) % 900f) - 180f;
-
-        float bounce =
-            MathUtils.sin(time * 12f) * 1.5f;
-
-        image(
-            "smoke",
-            busX - 110f,
-            82f + bounce,
-            130f,
-            54f
-        );
-
-        if (assets.get("bus") != null) {
-
-            image(
-                "bus",
-                busX,
-                88f + bounce,
-                180f,
-                90f
-            );
-
-        } else {
-
-            // Simple bus fallback.
-
-            fill(
-                Color.GOLD,
-                busX,
-                100f,
-                150f,
-                45f
-            );
-        }
-
-        end();
-    }
-
     public void dispose() {
 
-        batch.dispose();
+        clear();
+
+        stage.dispose();
+        assets.dispose();
     }
 }

@@ -1,29 +1,32 @@
 package com.uiescape.frontend.ui;
 
 import com.badlogic.gdx.graphics.Color;
-
 import com.badlogic.gdx.scenes.scene2d.ui.TextField;
-import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
+import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
+import com.badlogic.gdx.utils.Align;
 
 public class PixelTextField extends TextField {
 
     public PixelTextField(
         MenuAssets assets,
-        String placeholder,
+        String hint,
         boolean password
     ) {
 
         super("", createStyle(assets));
 
-        setMessageText(placeholder);
-
-        setMaxLength(password ? 64 : 24);
+        setMessageText(hint);
+        setAlignment(Align.center);
 
         if (password) {
 
-            setPasswordCharacter('*');
-
             setPasswordMode(true);
+            setPasswordCharacter('*');
+            setMaxLength(64);
+
+        } else {
+
+            setMaxLength(24);
         }
     }
 
@@ -31,53 +34,52 @@ public class PixelTextField extends TextField {
         MenuAssets assets
     ) {
 
-        TextFieldStyle style =
-            new TextFieldStyle();
+        TextFieldStyle style = new TextFieldStyle();
 
         style.font = assets.getFont();
 
         style.fontColor = new Color(
-            0.22f,
-            0.15f,
-            0.08f,
-            1f
+            0.18f, 0.12f, 0.06f, 1f
         );
 
         style.messageFont = assets.getFont();
 
-        style.messageFontColor = Color.DARK_GRAY;
+        style.messageFontColor = new Color(
+            0.45f, 0.34f, 0.22f, 1f
+        );
 
-        TextureRegionDrawable background =
-            assets.drawable(
-                "input_field",
-                new Color(1f, 0.88f, 0.55f, 1f)
+        Drawable background =
+            assets.drawable("input_field");
+
+        if (background == null) {
+
+            background = assets.solid(
+                new Color(
+                    0.98f, 0.87f, 0.62f, 1f
+                )
             );
+        }
 
         background.setMinWidth(0f);
         background.setMinHeight(0f);
 
-        background.setLeftWidth(16f);
-        background.setRightWidth(16f);
-
-        background.setTopHeight(5f);
-        background.setBottomHeight(5f);
+        background.setLeftWidth(24f);
+        background.setRightWidth(24f);
+        background.setTopHeight(10f);
+        background.setBottomHeight(10f);
 
         style.background = background;
+        style.focusedBackground = background;
+        style.disabledBackground = background;
 
-        style.focusedBackground =
-            background.tint(
-                new Color(1f, 1f, 0.85f, 1f)
-            );
-
-        style.cursor =
-            assets.solid(Color.BROWN);
-
+        style.cursor = assets.solid(Color.BLACK);
         style.cursor.setMinWidth(2f);
 
-        style.selection =
-            assets.solid(
-                new Color(0.7f, 0.5f, 0.2f, 0.5f)
-            );
+        style.selection = assets.solid(
+            new Color(
+                0.40f, 0.58f, 0.85f, 0.5f
+            )
+        );
 
         return style;
     }

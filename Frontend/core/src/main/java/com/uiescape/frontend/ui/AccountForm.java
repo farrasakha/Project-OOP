@@ -1,11 +1,7 @@
 package com.uiescape.frontend.ui;
 
 import com.badlogic.gdx.graphics.Color;
-
-import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
-
-import com.badlogic.gdx.utils.Align;
 
 import java.util.function.BiConsumer;
 
@@ -25,8 +21,7 @@ public class AccountForm {
     private boolean busy;
 
     public AccountForm(
-        Stage stage,
-        MenuAssets assets,
+        MenuRenderer ui,
         boolean registering,
         BiConsumer<String, String> submitAction,
         Runnable secondaryAction
@@ -34,127 +29,127 @@ public class AccountForm {
 
         this.submitAction = submitAction;
 
-        Label.LabelStyle labelStyle =
-            new Label.LabelStyle(
-                assets.getFont(),
-                Color.WHITE
-            );
+        ui.label(
+            "UI ESCAPE",
+            340, 570,
+            600, 100,
+            2f,
+            Color.GOLD
+        );
 
-        Label title = new Label(
+        ui.label(
             registering
                 ? "CREATE ACCOUNT"
-                : "UI ESCAPE - LOGIN",
-            labelStyle
+                : "LOGIN",
+            340, 510,
+            600, 60,
+            1.2f,
+            Color.WHITE
         );
 
-        title.setFontScale(1.7f);
-        title.setAlignment(Align.center);
-        title.setBounds(155, 282, 330, 45);
-
-        stage.addActor(title);
-
-        Label usernameLabel =
-            new Label("Username", labelStyle);
-
-        usernameLabel.setBounds(
-            195, 247, 250, 20
+        ui.label(
+            "Username",
+            400, 456,
+            480, 44,
+            0.9f,
+            Color.WHITE
         );
-
-        stage.addActor(usernameLabel);
 
         usernameField = new PixelTextField(
-            assets,
+            ui.getAssets(),
             "Enter username",
             false
         );
 
         usernameField.setBounds(
-            190, 205, 260, 42
+            400, 375,
+            480, 80
         );
 
-        stage.addActor(usernameField);
+        ui.getStage().addActor(usernameField);
 
-        Label passwordLabel =
-            new Label("Password", labelStyle);
-
-        passwordLabel.setBounds(
-            195, 183, 250, 20
+        ui.label(
+            "Password",
+            400, 325,
+            480, 44,
+            0.9f,
+            Color.WHITE
         );
-
-        stage.addActor(passwordLabel);
 
         passwordField = new PixelTextField(
-            assets,
+            ui.getAssets(),
             "Enter password",
             true
         );
 
         passwordField.setBounds(
-            190, 140, 260, 42
+            400, 240,
+            480, 80
         );
 
-        stage.addActor(passwordField);
-
-        submitButton = new PixelButton(
-            assets,
-            registering ? "register" : "login",
-            registering ? "REGISTER" : "LOGIN",
-            this::submit
-        );
-
-        submitButton.setBounds(
-            245, 83, 150, 50
-        );
-
-        stage.addActor(submitButton);
-
-        secondaryButton = new PixelButton(
-            assets,
-            registering ? "back" : "register",
-            registering ? "BACK" : "REGISTER",
-            () -> {
-                if (!busy) {
-                    secondaryAction.run();
-                }
-            }
-        );
+        ui.getStage().addActor(passwordField);
 
         if (registering) {
 
-            secondaryButton.setBounds(
-                165, 285, 45, 40
+            submitButton = ui.button(
+                "button_register",
+                "REGISTER",
+                460, 125,
+                360, 100,
+                this::submit
+            );
+
+            secondaryButton = ui.button(
+                "button_back",
+                "BACK",
+                335, 135,
+                90, 80,
+                () -> {
+                    if (!busy) {
+                        secondaryAction.run();
+                    }
+                }
             );
 
         } else {
 
-            secondaryButton.setBounds(
-                245, 31, 150, 50
+            submitButton = ui.button(
+                "button_login",
+                "LOGIN",
+                370, 125,
+                260, 100,
+                this::submit
+            );
+
+            secondaryButton = ui.button(
+                "button_register",
+                "REGISTER",
+                650, 125,
+                260, 100,
+                () -> {
+                    if (!busy) {
+                        secondaryAction.run();
+                    }
+                }
             );
         }
 
-        stage.addActor(secondaryButton);
-
-        messageLabel = new Label(
+        messageLabel = ui.label(
             "",
-            labelStyle
+            330, 45,
+            620, 65,
+            0.75f,
+            Color.WHITE
         );
 
-        messageLabel.setAlignment(Align.center);
-        messageLabel.setWrap(true);
-
-        messageLabel.setBounds(
-            160, 0, 320, 30
+        ui.getStage().setKeyboardFocus(
+            usernameField
         );
-
-        stage.addActor(messageLabel);
-
-        stage.setKeyboardFocus(usernameField);
     }
 
     public void submit() {
 
         if (busy) {
-
             return;
         }
 
@@ -164,8 +159,7 @@ public class AccountForm {
         String password =
             passwordField.getText();
 
-        if (username.isBlank()
-            || password.isEmpty()) {
+        if (username.isBlank() || password.isEmpty()) {
 
             setMessage(
                 "Isi username dan password!",
@@ -179,10 +173,7 @@ public class AccountForm {
 
         passwordField.setText("");
 
-        submitAction.accept(
-            username,
-            password
-        );
+        submitAction.accept(username, password);
     }
 
     public void setBusy(boolean busy) {
@@ -197,17 +188,16 @@ public class AccountForm {
     }
 
     public boolean isBusy() {
-
         return busy;
     }
 
     public void setMessage(
-        String message,
+        String text,
         boolean error
     ) {
 
         messageLabel.setText(
-            message == null ? "" : message
+            text == null ? "" : text
         );
 
         messageLabel.setColor(
@@ -216,7 +206,6 @@ public class AccountForm {
     }
 
     public void clearPassword() {
-
         passwordField.setText("");
     }
 }

@@ -9,7 +9,6 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 
 import com.badlogic.gdx.math.Rectangle;
-
 import com.badlogic.gdx.utils.Array;
 
 import com.uiescape.frontend.player.Player;
@@ -43,7 +42,9 @@ public class GameSession {
     private static final float ACORN_COOLDOWN =
         0.35f;
 
-    // Resources.
+    // =========================
+    // SHARED RESOURCES
+    // =========================
 
     private final SpriteBatch batch;
 
@@ -56,7 +57,9 @@ public class GameSession {
     private final Animation<TextureRegion>
         peelAnimation;
 
-    // Gameplay.
+    // =========================
+    // GAMEPLAY COMPONENTS
+    // =========================
 
     private Level level;
 
@@ -83,6 +86,10 @@ public class GameSession {
     private float shootCooldown;
 
     private float animationTime;
+
+    // =========================
+    // INITIALIZATION
+    // =========================
 
     public GameSession() {
 
@@ -139,6 +146,8 @@ public class GameSession {
         Rectangle spawn =
             level.getPlayerSpawn();
 
+        // Player initialization.
+
         player = new Player(
             spawn.x,
             spawn.y
@@ -159,13 +168,12 @@ public class GameSession {
 
         // Level 2 starts with Banana.
 
-        if (carryBananaWeapon
-            || stageIndex >= 1) {
+        if (carryBananaWeapon || stageIndex == 1) {
 
             stats.unlockBananaWeapon();
         }
 
-        // Observer.
+        // Observer Pattern.
 
         stats.addEventListener(audio);
 
@@ -291,19 +299,21 @@ public class GameSession {
 
         animationTime += delta;
 
+        // Update player immunity.
+
         stats.update(delta);
 
         // Movement Command.
 
         inputHandler.handleMovement(delta);
 
-        // Interact Command.
+        // Interaction Command.
 
         interactRequested = false;
 
         inputHandler.handleInteraction(delta);
 
-        // Collect items and interact.
+        // Interaction Mediator.
 
         mediator.update(
             player.getBounds(),
@@ -322,19 +332,26 @@ public class GameSession {
 
         inputHandler.handleCombat(delta);
 
-        // Movement Strategy.
+        // Enemy Movement Strategy.
 
-        for (int i = 0; i < enemies.size; i++) {
+        for (
+            int i = 0;
+            i < enemies.size;
+            i++
+        ) {
 
             Enemy enemy = enemies.get(i);
 
-            enemy.update(delta, level);
+            enemy.update(
+                delta,
+                level
+            );
 
             previousStunStates[i] =
                 enemy.isStunned();
         }
 
-        // Projectile update and collision.
+        // Projectile movement and collision.
 
         projectiles.update(
             delta,
@@ -344,9 +361,13 @@ public class GameSession {
             level
         );
 
-        // Stun sound.
+        // Play stun sound.
 
-        for (int i = 0; i < enemies.size; i++) {
+        for (
+            int i = 0;
+            i < enemies.size;
+            i++
+        ) {
 
             if (!previousStunStates[i]
 
@@ -361,7 +382,7 @@ public class GameSession {
             return false;
         }
 
-        // Attack Strategy.
+        // Enemy Attack Strategy.
 
         for (Enemy enemy : enemies) {
 
@@ -378,13 +399,16 @@ public class GameSession {
             }
         }
 
-        // Finish condition.
+        // Stage finish condition.
 
         boolean monkeyStunned =
+
             monkey != null
+
                 && monkey.isStunned();
 
         boolean completed =
+
             mediator.checkFinish(
                 player.getBounds(),
                 monkeyStunned
@@ -399,7 +423,7 @@ public class GameSession {
     }
 
     // =========================
-    // PLAYER ATTACK
+    // ACTIVE WEAPON
     // =========================
 
     private void shootActiveWeapon() {
@@ -434,24 +458,32 @@ public class GameSession {
             return false;
         }
 
+        // Check weapon ownership.
+
         if (type == ProjectileType.BANANA
+
             && !stats.hasBananaWeapon()) {
 
             return false;
         }
 
         if (type == ProjectileType.ACORN
+
             && !stats.hasNutWeapon()) {
 
             return false;
         }
 
+        // Projectile spawn position.
+
         float x =
             player.getShootX()
+
                 + (10f - type.getWidth()) / 2f;
 
         float y =
             player.getShootY()
+
                 + (10f - type.getHeight()) / 2f;
 
         boolean fired = projectiles.shoot(
@@ -486,7 +518,7 @@ public class GameSession {
     }
 
     // =========================
-    // RENDERING
+    // GAMEPLAY RENDER
     // =========================
 
     public void render() {
@@ -511,16 +543,17 @@ public class GameSession {
             bananaImage
         );
 
-        // Polymorphism.
+        // Polymorphic enemy rendering.
 
         for (Enemy enemy : enemies) {
 
             enemy.render(batch);
         }
 
-        // Blink during invulnerability.
+        // Blink while invulnerable.
 
         boolean visible =
+
             !stats.isInvulnerable()
 
                 || ((int) (animationTime * 12f))
@@ -538,30 +571,73 @@ public class GameSession {
         level.renderForeground();
     }
 
-    public void resize(int width, int height) {
+    // =========================
+    // WINDOW RESIZE
+    // =========================
+
+    public void resize(
+        int width,
+        int height
+    ) {
 
         if (level != null) {
 
-            level.resize(width, height);
+            level.resize(
+                width,
+                height
+            );
         }
     }
 
     // =========================
-    // GETTERS
+    // SESSION INFORMATION
     // =========================
 
     public boolean hasStage() {
 
         return level != null
+
             && player != null
+
             && stats != null
-            && mediator != null;
+
+            && mediator != null
+
+            && projectiles != null
+
+            && inputHandler != null;
     }
 
     public PlayerStats getStats() {
 
         return stats;
     }
+
+    // =========================
+    // NEW GETTERS FROM PART 6C
+    // =========================
+
+    public float getWorldWidth() {
+
+        return level != null
+
+            ? level.getWorldWidth()
+
+            : 0f;
+    }
+
+    public float getWorldHeight() {
+
+        return level != null
+
+            ? level.getWorldHeight()
+
+            : 0f;
+    }
+
+    // =========================
+    // OTHER GETTERS
+    // =========================
 
     public AudioManager getAudio() {
 
@@ -581,10 +657,12 @@ public class GameSession {
     }
 
     // =========================
-    // CLEANUP
+    // STAGE CLEANUP
     // =========================
 
     public void clearStage() {
+
+        // Remove observer.
 
         if (stats != null) {
 
@@ -593,12 +671,16 @@ public class GameSession {
 
         inputHandler = null;
 
+        // Release projectiles.
+
         if (projectiles != null) {
 
             projectiles.clear();
 
             projectiles = null;
         }
+
+        // Release enemy textures.
 
         for (Enemy enemy : enemies) {
 
@@ -609,12 +691,16 @@ public class GameSession {
 
         monkey = null;
 
+        // Release player.
+
         if (player != null) {
 
             player.dispose();
 
             player = null;
         }
+
+        // Release level.
 
         if (level != null) {
 
@@ -635,6 +721,10 @@ public class GameSession {
 
         previousStunStates = new boolean[0];
     }
+
+    // =========================
+    // APPLICATION CLEANUP
+    // =========================
 
     public void dispose() {
 

@@ -3,30 +3,41 @@ package com.uiescape.frontend.state;
 import com.badlogic.gdx.Gdx;
 
 import com.uiescape.frontend.GameHUD;
-
 import com.uiescape.frontend.gameplay.GameSession;
-
 import com.uiescape.frontend.level.Level;
-
 import com.uiescape.frontend.player.PlayerStats;
-
-import com.uiescape.frontend.audio.AudioManager;
 
 import com.uiescape.frontend.input.Command;
 import com.uiescape.frontend.input.InputHandler;
 import com.uiescape.frontend.input.PauseCommand;
 
+import com.uiescape.frontend.audio.AudioManager;
+
+import com.uiescape.frontend.ui.MenuRenderer;
+
 import com.uiescape.frontend.service.AuthService;
 import com.uiescape.frontend.service.ProgressService;
 import com.uiescape.frontend.service.ProgressService.Progress;
-
-import com.uiescape.frontend.ui.MenuAssets;
-import com.uiescape.frontend.ui.MenuRenderer;
 
 public class GameManager {
 
     private static final boolean DEBUG_LEVEL_SELECT =
         false;
+
+    // Compatibility with legacy classes.
+    public enum State {
+
+        MAIN_MENU,
+        PLAYING,
+        PAUSED,
+        LEVEL_COMPLETE,
+        GAME_OVER,
+        VICTORY
+    }
+
+    // =========================
+    // MAIN COMPONENTS
+    // =========================
 
     private final GameSession session;
     private final GameHUD hud;
@@ -34,15 +45,20 @@ public class GameManager {
     private final AuthService authService;
     private final ProgressService progressService;
 
-    private final MenuAssets menuAssets;
-    private final MenuRenderer menuRenderer;
+    private final MenuRenderer menu;
+
+    // =========================
+    // STATE PATTERN
+    // =========================
 
     private GameState currentState;
     private GameState pendingState;
 
     private final Command pauseCommand;
 
-    // Account data.
+    // =========================
+    // ACCOUNT DATA
+    // =========================
 
     private String username;
 
@@ -50,7 +66,7 @@ public class GameManager {
         new Progress(0, false);
 
     private Progress desiredProgress =
-        progress;
+        new Progress(0, false);
 
     private boolean saveInFlight;
 
@@ -59,7 +75,9 @@ public class GameManager {
 
     private int accountGeneration;
 
-    // Stage data.
+    // =========================
+    // GAMEPLAY DATA
+    // =========================
 
     private int stageIndex;
 
@@ -69,16 +87,21 @@ public class GameManager {
     private boolean debugRun;
 
     private boolean gameOverPending;
-
     private boolean hiddenTreasurePending;
 
-    // Observer listeners.
+    // =========================
+    // OBSERVERS
+    // =========================
 
     private final PlayerStats.Listener statsListener =
         this::onStatsChanged;
 
     private final PlayerStats.EventListener eventListener =
         this::onPlayerEvent;
+
+    // =========================
+    // CONSTRUCTOR
+    // =========================
 
     public GameManager(
         GameSession session,
@@ -93,33 +116,34 @@ public class GameManager {
         this.authService = authService;
         this.progressService = progressService;
 
-        menuAssets = new MenuAssets();
-
-        menuRenderer = new MenuRenderer(
-            menuAssets
+        menu = new MenuRenderer(
+            session.getAudio()
         );
 
         pauseCommand = new PauseCommand(
             this::togglePause
         );
+
+        resize(
+            Gdx.graphics.getWidth(),
+            Gdx.graphics.getHeight()
+        );
     }
 
     // =========================
-    // STATE PATTERN
+    // STATE TRANSITIONS
     // =========================
 
-    public void changeState(GameState next) {
+    public void changeState(GameState nextState) {
 
         if (pendingState == null) {
-
-            pendingState = next;
+            pendingState = nextState;
         }
     }
 
     private boolean applyPendingState() {
 
         if (pendingState == null) {
-
             return false;
         }
 
@@ -131,6 +155,9 @@ public class GameManager {
 
             currentState.exit();
         }
+
+        // Remove UI actors from previous state.
+        menu.clear();
 
         currentState = next;
 
@@ -153,25 +180,26 @@ public class GameManager {
     public void update(float delta) {
 
         if (applyPendingState()) {
-
             return;
         }
 
         if (currentState == null) {
-
             return;
         }
 
         currentState.handleInput(delta);
 
         if (applyPendingState()) {
-
             return;
         }
 
         currentState.update(delta);
 
-        applyPendingState();
+        if (applyPendingState()) {
+            return;
+        }
+
+        menu.update(delta);
     }
 
     public void render() {
@@ -198,7 +226,9 @@ public class GameManager {
 
         username = null;
 
-        progress = new Progress(0, false);
+        progress = new Progress(
+            0, false
+        );
 
         desiredProgress = progress;
 
@@ -216,8 +246,6 @@ public class GameManager {
 
     public void showRegister() {
 
-        getAudio().playSfx("click");
-
         changeState(
             new RegisterState(this)
         );
@@ -231,7 +259,6 @@ public class GameManager {
         accountGeneration++;
 
         this.username = username;
-
         this.progress = progress;
 
         desiredProgress = progress;
@@ -254,7 +281,9 @@ public class GameManager {
             return;
         }
 
-        showLogin("Logged out successfully.");
+        showLogin(
+            "Logged out successfully."
+        );
     }
 
     public void requestExit() {
@@ -295,13 +324,9 @@ public class GameManager {
 
         return username != null
 
-            && progress.canContinue(
-            Level.getStageCount()
-        )
+            && progress.canContinue()
 
-            && Level.isReady(
-            progress.completedStages()
-        );
+            && Level.isReady(1);
     }
 
     public void startNewGame() {
@@ -317,11 +342,14 @@ public class GameManager {
 
         if (!canContinue()) {
 
+            menuMessage =
+                "Continue is not available.";
+
             return;
         }
 
         beginStage(
-            progress.completedStages(),
+            1,
             PlayerStats.MAX_LIVES,
             false
         );
@@ -329,9 +357,7 @@ public class GameManager {
 
     public void debugLevelTwo() {
 
-        if (!DEBUG_LEVEL_SELECT
-            || !(currentState instanceof MenuState)) {
-
+        if (!DEBUG_LEVEL_SELECT) {
             return;
         }
 
@@ -343,7 +369,7 @@ public class GameManager {
     }
 
     // =========================
-    // STAGE LOADING
+    // LOAD STAGE
     // =========================
 
     private void beginStage(
@@ -358,7 +384,9 @@ public class GameManager {
 
         if (username == null) {
 
-            showLogin("Please login first.");
+            showLogin(
+                "Please login first."
+            );
 
             return;
         }
@@ -374,9 +402,7 @@ public class GameManager {
         clearStage();
 
         stageIndex = index;
-
         startingLives = lives;
-
         debugRun = debug;
 
         menuMessage = "";
@@ -386,6 +412,8 @@ public class GameManager {
         );
     }
 
+    // FINAL 6C: Load stage and adjust HUD.
+
     public void loadPendingStage() {
 
         try {
@@ -393,31 +421,44 @@ public class GameManager {
             session.loadStage(
                 stageIndex,
                 startingLives,
-                stageIndex >= 1
+                stageIndex == 1
             );
 
-            PlayerStats stats = session.getStats();
+            PlayerStats stats =
+                session.getStats();
+
+            // Responsive HUD based on map size.
+
+            hud.setMapSize(
+                session.getWorldWidth(),
+                session.getWorldHeight()
+            );
+
+            // Register HUD observers.
 
             hud.setStats(stats);
 
             gameOverPending = false;
-
             hiddenTreasurePending = false;
 
-            stats.addListener(statsListener);
+            stats.addListener(
+                statsListener
+            );
 
-            stats.addEventListener(eventListener);
+            stats.addEventListener(
+                eventListener
+            );
 
             changeState(
                 new PlayingState(this)
             );
 
-        } catch (RuntimeException e) {
+        } catch (RuntimeException exception) {
 
             Gdx.app.error(
                 "GameManager",
                 "Stage loading failed",
-                e
+                exception
             );
 
             showMenu();
@@ -438,24 +479,18 @@ public class GameManager {
 
     public void nextLevel() {
 
-        PlayerStats stats = session.getStats();
+        if (!session.hasStage()
 
-        if (stats == null
-            || !stats.isStageCompleted()) {
+            || stageIndex != 0
 
-            return;
-        }
-
-        int nextIndex = stageIndex + 1;
-
-        if (nextIndex >= Level.getStageCount()) {
+            || !session.getStats()
+            .isStageCompleted()) {
 
             return;
         }
 
         if (!debugRun
-            && progress.completedStages()
-            < stageIndex + 1) {
+            && progress.completedStages() < 1) {
 
             menuMessage =
                 "Save progress first. Press S to retry.";
@@ -463,15 +498,55 @@ public class GameManager {
             return;
         }
 
+        int remainingLives =
+            session.getStats().getLives();
+
         beginStage(
-            nextIndex,
-            stats.getLives(),
+            1,
+            remainingLives,
             debugRun
         );
     }
 
     // =========================
-    // OBSERVER PATTERN
+    // PAUSE SYSTEM
+    // =========================
+
+    private void togglePause() {
+
+        if (currentState instanceof PlayingState) {
+
+            changeState(
+                new PausedState(this)
+            );
+
+        } else if (
+            currentState instanceof PausedState
+        ) {
+
+            resumeGame();
+        }
+    }
+
+    public void handlePauseInput() {
+
+        InputHandler.handlePause(
+            pauseCommand
+        );
+    }
+
+    public void resumeGame() {
+
+        if (currentState instanceof PausedState) {
+
+            changeState(
+                new PlayingState(this)
+            );
+        }
+    }
+
+    // =========================
+    // OBSERVER EVENTS
     // =========================
 
     private void onStatsChanged(
@@ -500,15 +575,22 @@ public class GameManager {
     // GAMEPLAY
     // =========================
 
+    // FINAL 6C: Includes HUD notification timer.
+
     public void updateGameplay(float delta) {
 
         if (!session.hasStage()) {
-
             return;
         }
 
+        // The notification timer freezes when paused.
+
+        hud.update(delta);
+
         boolean completed =
             session.update(delta);
+
+        // Save achievement immediately.
 
         if (hiddenTreasurePending) {
 
@@ -526,6 +608,8 @@ public class GameManager {
                 );
             }
         }
+
+        // Game Over takes priority.
 
         if (gameOverPending) {
 
@@ -550,8 +634,6 @@ public class GameManager {
 
     private void completeLevel() {
 
-        menuMessage = "";
-
         if (!debugRun) {
 
             desiredProgress = mergeProgress(
@@ -566,8 +648,9 @@ public class GameManager {
             persistProgress();
         }
 
-        if (stageIndex + 1
-            >= Level.getStageCount()) {
+        menuMessage = "";
+
+        if (stageIndex + 1 >= Level.getStageCount()) {
 
             changeState(
                 new VictoryState(this)
@@ -581,8 +664,26 @@ public class GameManager {
         }
     }
 
+    public void renderGameplay() {
+
+        if (!session.hasStage()) {
+            return;
+        }
+
+        // Gameplay is rendered first.
+
+        session.render();
+
+        // HUD is rendered above gameplay.
+
+        hud.renderPlaying(
+            stageIndex + 1,
+            session.getInteractionMessage()
+        );
+    }
+
     // =========================
-    // PROGRESS STORAGE
+    // PROGRESS MANAGEMENT
     // =========================
 
     private Progress mergeProgress(
@@ -605,7 +706,16 @@ public class GameManager {
     private boolean hasUnsavedProgress() {
 
         return saveInFlight
+
             || !desiredProgress.equals(progress);
+    }
+
+    public void retrySave() {
+
+        saveError = "";
+        menuMessage = "";
+
+        persistProgress();
     }
 
     private void persistProgress() {
@@ -620,7 +730,6 @@ public class GameManager {
         }
 
         saveInFlight = true;
-
         saveError = "";
 
         String account = username;
@@ -635,9 +744,7 @@ public class GameManager {
 
             (saved, error) -> {
 
-                if (generation
-                    != accountGeneration) {
-
+                if (generation != accountGeneration) {
                     return;
                 }
 
@@ -676,7 +783,6 @@ public class GameManager {
                 );
 
                 saveError = "";
-
                 menuMessage = "";
 
                 if (!desiredProgress.equals(progress)) {
@@ -685,15 +791,6 @@ public class GameManager {
                 }
             }
         );
-    }
-
-    public void retrySave() {
-
-        menuMessage = "";
-
-        saveError = "";
-
-        persistProgress();
     }
 
     public String getSaveStatus() {
@@ -708,54 +805,17 @@ public class GameManager {
             return "Saving progress...";
         }
 
-        if (hasUnsavedProgress()) {
-
-            return "Progress not saved. Press S.";
-        }
-
         if (debugRun) {
 
             return "Debug mode: progress is not saved.";
         }
 
+        if (hasUnsavedProgress()) {
+
+            return "Progress not saved. Press S.";
+        }
+
         return "Progress saved.";
-    }
-
-    // =========================
-    // PAUSE COMMAND
-    // =========================
-
-    public void handlePauseInput() {
-
-        InputHandler.handlePause(
-            pauseCommand
-        );
-    }
-
-    private void togglePause() {
-
-        if (currentState instanceof PlayingState) {
-
-            changeState(
-                new PausedState(this)
-            );
-
-        } else if (
-            currentState instanceof PausedState
-        ) {
-
-            resumeGame();
-        }
-    }
-
-    public void resumeGame() {
-
-        if (currentState instanceof PausedState) {
-
-            changeState(
-                new PlayingState(this)
-            );
-        }
     }
 
     // =========================
@@ -784,35 +844,59 @@ public class GameManager {
     }
 
     // =========================
-    // RENDERING
+    // GETTERS
     // =========================
 
-    public void renderGameplay() {
-
-        if (!session.hasStage()) {
-
-            return;
-        }
-
-        session.render();
-
-        hud.renderPlaying(
-            stageIndex + 1,
-            session.getInteractionMessage()
-        );
+    public MenuRenderer getMenu() {
+        return menu;
     }
 
-    public void resize(int width, int height) {
+    public AuthService getAuthService() {
+        return authService;
+    }
 
-        session.resize(
-            width,
-            height
-        );
+    public ProgressService getProgressService() {
+        return progressService;
+    }
 
-        hud.resize(
-            width,
-            height
-        );
+    public String getUsername() {
+        return username;
+    }
+
+    public Progress getProgress() {
+        return progress;
+    }
+
+    public String getMenuMessage() {
+        return menuMessage;
+    }
+
+    public int getStageIndex() {
+        return stageIndex;
+    }
+
+    public GameSession getSession() {
+        return session;
+    }
+
+    public GameState getCurrentState() {
+        return currentState;
+    }
+
+    // =========================
+    // WINDOW RESIZE
+    // =========================
+
+    public void resize(
+        int width,
+        int height
+    ) {
+
+        menu.resize(width, height);
+
+        session.resize(width, height);
+
+        hud.resize(width, height);
 
         if (currentState != null) {
 
@@ -824,80 +908,30 @@ public class GameManager {
     }
 
     // =========================
-    // GETTERS
-    // =========================
-
-    public AuthService getAuthService() {
-
-        return authService;
-    }
-
-    public ProgressService getProgressService() {
-
-        return progressService;
-    }
-
-    public MenuAssets getMenuAssets() {
-
-        return menuAssets;
-    }
-
-    public MenuRenderer getMenuRenderer() {
-
-        return menuRenderer;
-    }
-
-    public GameSession getSession() {
-
-        return session;
-    }
-
-    public String getUsername() {
-
-        return username;
-    }
-
-    public Progress getProgress() {
-
-        return progress;
-    }
-
-    public String getMenuMessage() {
-
-        return menuMessage;
-    }
-
-    public int getStageIndex() {
-
-        return stageIndex;
-    }
-
-    public GameState getCurrentState() {
-
-        return currentState;
-    }
-
-    // =========================
-    // CLEANUP
+    // RESOURCE CLEANUP
     // =========================
 
     private void clearStage() {
 
         hud.setStats(null);
 
-        PlayerStats stats = session.getStats();
+        PlayerStats stats =
+            session.getStats();
 
         if (stats != null) {
 
-            stats.removeListener(statsListener);
+            stats.removeListener(
+                statsListener
+            );
 
-            stats.removeEventListener(eventListener);
+            stats.removeEventListener(
+                eventListener
+            );
         }
 
         session.clearStage();
 
         gameOverPending = false;
-
         hiddenTreasurePending = false;
     }
 
@@ -914,14 +948,12 @@ public class GameManager {
 
         pendingState = null;
 
+        menu.dispose();
+
         clearStage();
 
         session.dispose();
 
         hud.dispose();
-
-        menuRenderer.dispose();
-
-        menuAssets.dispose();
     }
 }

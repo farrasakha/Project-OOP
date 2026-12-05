@@ -1,75 +1,82 @@
 package com.uiescape.frontend.state;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.scenes.scene2d.ui.Label;
 
-public class LoadingState extends UiState {
+import com.uiescape.frontend.ui.MenuRenderer;
 
-    private static final float MIN_DURATION = 1f;
+public class LoadingState implements GameState {
+
+    private static final float MIN_DURATION = 1.5f;
+
+    private final GameManager manager;
 
     private float elapsed;
 
-    private boolean loadRequested;
+    private boolean loadingStarted;
+
+    private Label loadingLabel;
 
     public LoadingState(GameManager manager) {
-
-        super(manager);
+        this.manager = manager;
     }
 
     @Override
     public void enter() {
 
         elapsed = 0f;
-
-        loadRequested = false;
+        loadingStarted = false;
 
         manager.getAudio().setMusicPaused(true);
 
-        super.enter();
-    }
+        MenuRenderer ui = manager.getMenu();
 
-    @Override
-    protected void build() {
-
-        label(
-            "LOADING...",
-            170, 270,
-            300, 45,
+        ui.label(
+            "LOADING",
+            340, 525,
+            600, 100,
             2f,
-            Color.WHITE
+            Color.NAVY
         );
 
-        label(
-            "Preparing Stage "
-                + (manager.getStageIndex() + 1),
-            170, 232,
-            300, 30,
-            1.2f,
-            Color.WHITE
+        loadingLabel = ui.label(
+            "",
+            340, 440,
+            600, 70,
+            1f,
+            Color.NAVY
         );
     }
 
     @Override
     public void update(float delta) {
 
-        super.update(delta);
-
         elapsed += delta;
 
-        if (elapsed >= MIN_DURATION
-            && !loadRequested) {
+        int dots =
+            ((int) (elapsed * 4f)) % 4;
 
-            loadRequested = true;
+        loadingLabel.setText(
+            "Preparing Stage "
+                + (manager.getStageIndex() + 1)
+                + ".".repeat(dots)
+        );
+
+        if (elapsed >= MIN_DURATION
+            && !loadingStarted) {
+
+            loadingStarted = true;
 
             manager.loadPendingStage();
         }
     }
 
     @Override
-    protected void renderBackground() {
+    public void render() {
 
-        manager.getMenuRenderer().renderTravel(
-            stage.getViewport(),
-            elapsed + 5f
+        manager.getMenu().render(
+            MenuRenderer.Mode.JOURNEY,
+            elapsed
         );
     }
 }

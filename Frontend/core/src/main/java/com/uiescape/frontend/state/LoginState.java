@@ -1,17 +1,19 @@
 package com.uiescape.frontend.state;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 
 import com.uiescape.frontend.ui.AccountForm;
+import com.uiescape.frontend.ui.MenuRenderer;
 
-public class LoginState extends UiState {
+public class LoginState implements GameState {
 
+    private final GameManager manager;
     private final String initialMessage;
 
     private AccountForm form;
 
     public LoginState(GameManager manager) {
-
         this(manager, "");
     }
 
@@ -20,8 +22,7 @@ public class LoginState extends UiState {
         String initialMessage
     ) {
 
-        super(manager);
-
+        this.manager = manager;
         this.initialMessage = initialMessage;
     }
 
@@ -30,15 +31,12 @@ public class LoginState extends UiState {
 
         manager.playMenuMusic();
 
-        super.enter();
-    }
+        MenuRenderer ui = manager.getMenu();
 
-    @Override
-    protected void build() {
+        ui.activate();
 
         form = new AccountForm(
-            stage,
-            assets,
+            ui,
             false,
             this::login,
             manager::showRegister
@@ -58,8 +56,6 @@ public class LoginState extends UiState {
         String password
     ) {
 
-        manager.getAudio().playSfx("click");
-
         form.setMessage(
             "Signing in...",
             false
@@ -72,14 +68,12 @@ public class LoginState extends UiState {
             (account, error) -> {
 
                 if (!manager.isCurrent(this)) {
-
                     return;
                 }
 
                 if (error != null) {
 
                     form.setBusy(false);
-
                     form.setMessage(error, true);
 
                     return;
@@ -91,7 +85,6 @@ public class LoginState extends UiState {
                     (progress, loadError) -> {
 
                         if (!manager.isCurrent(this)) {
-
                             return;
                         }
 
@@ -120,16 +113,21 @@ public class LoginState extends UiState {
     @Override
     public void handleInput(float delta) {
 
-        if (pressed(Input.Keys.ENTER)) {
+        if (Gdx.input.isKeyJustPressed(
+            Input.Keys.ENTER
+        )) {
 
             form.submit();
         }
+    }
 
-        if (pressed(Input.Keys.ESCAPE)
-            && !form.isBusy()) {
+    @Override
+    public void render() {
 
-            manager.requestExit();
-        }
+        manager.getMenu().render(
+            MenuRenderer.Mode.MENU,
+            0f
+        );
     }
 
     @Override
@@ -138,10 +136,7 @@ public class LoginState extends UiState {
         if (form != null) {
 
             form.clearPassword();
-
             form = null;
         }
-
-        super.exit();
     }
 }

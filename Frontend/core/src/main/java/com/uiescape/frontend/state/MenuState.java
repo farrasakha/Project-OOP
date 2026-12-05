@@ -1,29 +1,26 @@
 package com.uiescape.frontend.state;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Color;
-
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 
+import com.uiescape.frontend.ui.MenuRenderer;
 import com.uiescape.frontend.ui.PixelButton;
 
-import com.uiescape.frontend.level.Level;
+public class MenuState implements GameState {
 
-public class MenuState extends UiState {
+    private final GameManager manager;
 
     private PixelButton continueButton;
-
-    private PixelButton startButton;
+    private PixelButton exitButton;
 
     private Label progressLabel;
-
     private Label achievementLabel;
-
     private Label statusLabel;
 
     public MenuState(GameManager manager) {
-
-        super(manager);
+        this.manager = manager;
     }
 
     @Override
@@ -31,82 +28,80 @@ public class MenuState extends UiState {
 
         manager.playMenuMusic();
 
-        super.enter();
-    }
+        MenuRenderer ui = manager.getMenu();
 
-    @Override
-    protected void build() {
+        ui.activate();
 
-        label(
+        ui.label(
             "UI ESCAPE",
-            160, 278,
-            320, 52,
-            2.4f,
+            340, 575,
+            600, 100,
+            2.2f,
             Color.GOLD
         );
 
-        label(
+        ui.label(
             "Welcome, " + manager.getUsername(),
-            165, 252,
-            310, 25,
+            340, 520,
+            600, 50,
             1f,
             Color.WHITE
         );
 
-        startButton = button(
-            "start",
+        ui.button(
+            "button_start",
             "START",
-            245, 195,
-            150, 50,
+            450, 400,
+            380, 110,
             manager::startNewGame
         );
 
-        continueButton = button(
-            "continue",
+        continueButton = ui.button(
+            "button_continue",
             "CONTINUE",
-            245, 140,
-            150, 50,
+            450, 285,
+            380, 110,
             manager::continueGame
         );
 
-        button(
-            "exit",
+        exitButton = ui.button(
+            "button_exit",
             "EXIT",
-            245, 85,
-            150, 50,
+            450, 170,
+            380, 110,
             manager::requestExit
         );
 
-        progressLabel = label(
+        progressLabel = ui.label(
             "",
-            165, 60,
-            310, 20,
-            0.85f,
+            340, 125,
+            600, 40,
+            0.8f,
             Color.WHITE
         );
 
-        achievementLabel = label(
+        achievementLabel = ui.label(
             "",
-            165, 40,
-            310, 20,
-            0.85f,
+            340, 85,
+            600, 40,
+            0.8f,
             Color.GOLD
         );
 
-        label(
-            "L: Logout",
-            165, 20,
-            310, 20,
-            0.75f,
-            Color.LIGHT_GRAY
+        statusLabel = ui.label(
+            "",
+            350, 30,
+            580, 45,
+            0.65f,
+            Color.WHITE
         );
 
-        statusLabel = label(
-            "",
-            130, 0,
-            380, 20,
-            0.75f,
-            Color.WHITE
+        ui.button(
+            "button_logout",
+            "LOGOUT",
+            30, 25,
+            180, 60,
+            manager::logout
         );
 
         refresh();
@@ -118,18 +113,17 @@ public class MenuState extends UiState {
             manager.canContinue();
 
         continueButton.setVisible(canContinue);
-
         continueButton.setDisabled(!canContinue);
 
-        startButton.setY(
-            canContinue ? 195f : 166f
+        exitButton.setY(
+            canContinue ? 170f : 285f
         );
 
         progressLabel.setText(
-            "Completed: "
-                + manager.getProgress().completedStages()
-                + "/"
-                + Level.getStageCount()
+            "Completed stages: "
+                + manager.getProgress()
+                .completedStages()
+                + "/2"
         );
 
         achievementLabel.setText(
@@ -138,7 +132,8 @@ public class MenuState extends UiState {
                 : "Hidden Treasure: Locked"
         );
 
-        String message = manager.getMenuMessage();
+        String message =
+            manager.getMenuMessage();
 
         statusLabel.setText(
             message.isEmpty()
@@ -150,27 +145,41 @@ public class MenuState extends UiState {
     @Override
     public void handleInput(float delta) {
 
-        if (pressed(Input.Keys.ENTER)) {
+        if (Gdx.input.isKeyJustPressed(
+            Input.Keys.ENTER
+        )) {
 
             manager.startNewGame();
 
-        } else if (pressed(Input.Keys.C)) {
+        } else if (Gdx.input.isKeyJustPressed(
+            Input.Keys.C
+        )) {
 
-            manager.continueGame();
+            if (manager.canContinue()) {
+                manager.continueGame();
+            }
 
-        } else if (pressed(Input.Keys.L)) {
+        } else if (Gdx.input.isKeyJustPressed(
+            Input.Keys.L
+        )) {
 
             manager.logout();
 
-        } else if (pressed(Input.Keys.S)) {
+        } else if (Gdx.input.isKeyJustPressed(
+            Input.Keys.S
+        )) {
 
             manager.retrySave();
 
-        } else if (pressed(Input.Keys.ESCAPE)) {
+        } else if (Gdx.input.isKeyJustPressed(
+            Input.Keys.ESCAPE
+        )) {
 
             manager.requestExit();
 
-        } else if (pressed(Input.Keys.F2)) {
+        } else if (Gdx.input.isKeyJustPressed(
+            Input.Keys.F2
+        )) {
 
             manager.debugLevelTwo();
         }
@@ -179,8 +188,15 @@ public class MenuState extends UiState {
     @Override
     public void update(float delta) {
 
-        super.update(delta);
-
         refresh();
+    }
+
+    @Override
+    public void render() {
+
+        manager.getMenu().render(
+            MenuRenderer.Mode.MENU,
+            0f
+        );
     }
 }

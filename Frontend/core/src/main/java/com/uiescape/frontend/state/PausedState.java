@@ -1,13 +1,17 @@
 package com.uiescape.frontend.state;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Color;
 
-public class PausedState extends UiState {
+import com.uiescape.frontend.ui.MenuRenderer;
+
+public class PausedState implements GameState {
+
+    private final GameManager manager;
 
     public PausedState(GameManager manager) {
-
-        super(manager);
+        this.manager = manager;
     }
 
     @Override
@@ -15,41 +19,49 @@ public class PausedState extends UiState {
 
         manager.getAudio().setMusicPaused(true);
 
-        super.enter();
-    }
+        MenuRenderer ui = manager.getMenu();
 
-    @Override
-    protected void build() {
+        ui.activate();
 
-        label(
+        ui.label(
             "PAUSED",
-            170, 238,
-            300, 42,
+            350, 515,
+            580, 90,
             2f,
             Color.GOLD
         );
 
-        button(
-            "resume",
+        ui.button(
+            "button_resume",
             "RESUME",
-            240, 165,
-            160, 53,
+            450, 365,
+            380, 115,
             manager::resumeGame
         );
 
-        button(
-            "main_menu",
+        ui.button(
+            "button_main_menu",
             "MAIN MENU",
-            240, 100,
-            160, 53,
+            450, 220,
+            380, 115,
             manager::showMenu
+        );
+
+        ui.label(
+            "P / ESC - Resume",
+            350, 135,
+            580, 50,
+            0.85f,
+            Color.WHITE
         );
     }
 
     @Override
     public void handleInput(float delta) {
 
-        if (pressed(Input.Keys.M)) {
+        if (Gdx.input.isKeyJustPressed(
+            Input.Keys.M
+        )) {
 
             manager.showMenu();
 
@@ -60,11 +72,13 @@ public class PausedState extends UiState {
     }
 
     @Override
-    protected void renderBackground() {
+    public void render() {
 
         manager.renderGameplay();
 
-        manager.getMenuRenderer()
-            .renderOverlay(stage.getViewport());
+        manager.getMenu().render(
+            MenuRenderer.Mode.OVERLAY,
+            0f
+        );
     }
 }

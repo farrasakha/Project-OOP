@@ -5,12 +5,14 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.OrthographicCamera;
 
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 
+import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 
 import com.uiescape.frontend.player.PlayerStats;
@@ -18,69 +20,98 @@ import com.uiescape.frontend.player.WeaponType;
 
 public class GameHUD {
 
-    private static final float WIDTH = 640f;
+    private static final float HUD_WIDTH = 640f;
 
-    private static final float HEIGHT = 360f;
+    private static final float ACHIEVEMENT_DURATION = 4f;
+
+    private static final Color PANEL_COLOR =
+        new Color(0.07f, 0.10f, 0.08f, 0.82f);
+
+    private static final Color SLOT_COLOR =
+        new Color(0.18f, 0.23f, 0.18f, 1f);
+
+    private static final Color ACTIVE_BORDER =
+        new Color(1f, 0.83f, 0.32f, 1f);
+
+    private static final Color INACTIVE_BORDER =
+        new Color(0.48f, 0.54f, 0.46f, 1f);
+
+    private static final Color LOCKED_COLOR =
+        new Color(0.35f, 0.35f, 0.35f, 0.65f);
+
+    // =========================
+    // RENDERING RESOURCES
+    // =========================
 
     private final SpriteBatch batch;
 
     private final BitmapFont font;
-
     private final GlyphLayout layout;
 
+    private final OrthographicCamera camera;
     private final FitViewport viewport;
-
-    // Textures.
-
-    private final Texture itemSheet;
-
-    private final Texture fruitSheet;
-
-    private final Texture treasureSheet;
-
-    private final Texture acornTexture;
 
     private final Texture whiteTexture;
 
-    // Icons.
+    private final Texture itemSheet;
+    private final Texture fruitSheet;
+    private final Texture treasureSheet;
+
+    private Texture acornTexture;
+
+    // =========================
+    // ICONS
+    // =========================
 
     private final TextureRegion heartIcon;
-
     private final TextureRegion coinIcon;
-
     private final TextureRegion keyIcon;
 
     private final TextureRegion bananaIcon;
-
-    private final TextureRegion acornIcon;
-
     private final TextureRegion mapIcon;
-
     private final TextureRegion treasureIcon;
 
-    // Observer data.
+    private TextureRegion acornIcon;
+
+    // =========================
+    // DISPLAY DATA
+    // =========================
 
     private PlayerStats observedStats;
 
     private int lives;
 
     private String coinText = "0";
-
     private String keyText = "0";
 
-    private boolean bananaWeapon;
-
-    private boolean acornWeapon;
+    private boolean bananaOwned;
+    private boolean acornOwned;
 
     private boolean hasMap;
-
-    private boolean hiddenTreasure;
+    private boolean hasTreasure;
 
     private WeaponType activeWeapon =
         WeaponType.NONE;
 
+    private float achievementTimer;
+
+    private int displayedStage = -1;
+
+    private String stageText = "";
+
+    // =========================
+    // OBSERVER LISTENERS
+    // =========================
+
     private final PlayerStats.Listener listener =
         this::sync;
+
+    private final PlayerStats.EventListener eventListener =
+        this::onPlayerEvent;
+
+    // =========================
+    // INITIALIZATION
+    // =========================
 
     public GameHUD() {
 
@@ -88,25 +119,35 @@ public class GameHUD {
 
         font = new BitmapFont();
 
-        font.getData().setScale(0.9f);
+        font.getData().setScale(0.85f);
 
         layout = new GlyphLayout();
 
+        camera = new OrthographicCamera();
+
         viewport = new FitViewport(
-            WIDTH,
-            HEIGHT
+            HUD_WIDTH,
+            480f,
+            camera
         );
+
+        // White texture for UI panels.
+
+        Pixmap pixmap = new Pixmap(
+            1, 1, Pixmap.Format.RGBA8888
+        );
+
+        pixmap.setColor(Color.WHITE);
+        pixmap.fill();
+
+        whiteTexture = new Texture(pixmap);
+
+        pixmap.dispose();
+
+        // Heart, coin and key icons.
 
         itemSheet = loadTexture(
             "ui/dungeons_demo.png"
-        );
-
-        fruitSheet = loadTexture(
-            "items/Fruit+.png"
-        );
-
-        treasureSheet = loadTexture(
-            "items/treasure_items.png"
         );
 
         heartIcon = new TextureRegion(
@@ -127,13 +168,23 @@ public class GameHUD {
             13, 17
         );
 
+        // Banana weapon.
+
+        fruitSheet = loadTexture(
+            "items/Fruit+.png"
+        );
+
         bananaIcon = new TextureRegion(
             fruitSheet,
             112, 0,
             16, 16
         );
 
-        // Row 7, column 6.
+        // Map and secret collectible.
+
+        treasureSheet = loadTexture(
+            "items/treasure_items.png"
+        );
 
         mapIcon = new TextureRegion(
             treasureSheet,
@@ -163,25 +214,11 @@ public class GameHUD {
 
         } else {
 
-            acornTexture = null;
-
-            acornIcon = null;
+            Gdx.app.log(
+                "GameHUD",
+                "Acorn icon unavailable. Using text fallback."
+            );
         }
-
-        // White texture for HUD panels.
-
-        Pixmap pixmap = new Pixmap(
-            1, 1,
-            Pixmap.Format.RGBA8888
-        );
-
-        pixmap.setColor(Color.WHITE);
-
-        pixmap.fill();
-
-        whiteTexture = new Texture(pixmap);
-
-        pixmap.dispose();
 
         resize(
             Gdx.graphics.getWidth(),
@@ -202,17 +239,52 @@ public class GameHUD {
     }
 
     // =========================
-    // OBSERVER PATTERN
+    // RESPONSIVE HUD
+    // =========================
+
+    public void setMapSize(
+        float mapWidth,
+        float mapHeight
+    ) {
+
+        if (mapWidth <= 0f || mapHeight <= 0f) {
+            return;
+        }
+
+        float hudHeight =
+            HUD_WIDTH * mapHeight / mapWidth;
+
+        viewport.setWorldSize(
+            HUD_WIDTH,
+            hudHeight
+        );
+
+        resize(
+            Gdx.graphics.getWidth(),
+            Gdx.graphics.getHeight()
+        );
+    }
+
+    // =========================
+    // OBSERVER REGISTRATION
     // =========================
 
     public void setStats(PlayerStats stats) {
+
+        // Remove previous listeners.
 
         if (observedStats != null) {
 
             observedStats.removeListener(
                 listener
             );
+
+            observedStats.removeEventListener(
+                eventListener
+            );
         }
+
+        resetDisplayData();
 
         observedStats = stats;
 
@@ -222,428 +294,682 @@ public class GameHUD {
                 listener
             );
 
+            observedStats.addEventListener(
+                eventListener
+            );
+
             sync(observedStats);
-
-        } else {
-
-            lives = 0;
-
-            coinText = "0";
-
-            keyText = "0";
-
-            bananaWeapon = false;
-
-            acornWeapon = false;
-
-            hasMap = false;
-
-            hiddenTreasure = false;
-
-            activeWeapon = WeaponType.NONE;
         }
     }
+
+    private void resetDisplayData() {
+
+        lives = 0;
+
+        coinText = "0";
+        keyText = "0";
+
+        bananaOwned = false;
+        acornOwned = false;
+
+        hasMap = false;
+        hasTreasure = false;
+
+        activeWeapon = WeaponType.NONE;
+
+        achievementTimer = 0f;
+
+        displayedStage = -1;
+
+        stageText = "";
+    }
+
+    // Observer: update display values.
 
     private void sync(PlayerStats stats) {
 
         lives = stats.getLives();
 
-        coinText =
-            String.valueOf(stats.getCoins());
+        coinText = String.valueOf(
+            stats.getCoins()
+        );
 
-        keyText =
-            String.valueOf(stats.getKeys());
+        keyText = String.valueOf(
+            stats.getKeys()
+        );
 
-        bananaWeapon =
+        bananaOwned =
             stats.hasBananaWeapon();
 
-        acornWeapon =
+        acornOwned =
             stats.hasNutWeapon();
+
+        activeWeapon =
+            stats.getActiveWeapon();
 
         hasMap =
             stats.hasMap();
 
-        hiddenTreasure =
+        hasTreasure =
             stats.hasSecretCollectible();
+    }
 
-        activeWeapon =
-            stats.getActiveWeapon();
+    // Observer: specific gameplay events.
+
+    private void onPlayerEvent(
+        PlayerStats stats,
+        PlayerStats.Event event
+    ) {
+
+        if (event ==
+            PlayerStats.Event.SECRET_COLLECTIBLE_ACQUIRED) {
+
+            achievementTimer =
+                ACHIEVEMENT_DURATION;
+        }
     }
 
     // =========================
-    // RENDER HUD
+    // HUD UPDATE
+    // =========================
+
+    public void update(float delta) {
+
+        achievementTimer = Math.max(
+            0f,
+            achievementTimer - delta
+        );
+    }
+
+    // =========================
+    // MAIN HUD RENDER
     // =========================
 
     public void renderPlaying(
         int stageNumber,
-        String interactionMessage
+        String message
     ) {
 
         if (observedStats == null) {
-
             return;
+        }
+
+        if (displayedStage != stageNumber) {
+
+            displayedStage = stageNumber;
+
+            stageText =
+                "Stage " + stageNumber;
         }
 
         viewport.apply();
 
+        camera.update();
+
         batch.setProjectionMatrix(
-            viewport.getCamera().combined
+            camera.combined
         );
+
+        float width =
+            viewport.getWorldWidth();
+
+        float height =
+            viewport.getWorldHeight();
 
         batch.begin();
 
-        // Top bar.
-
-        panel(
-            0, 318,
-            WIDTH, 42,
-            0.68f
-        );
-
-        renderHearts();
-
-        renderStage(stageNumber);
-
-        renderInventory();
-
-        renderWeapon();
-
-        renderControls();
-
-        renderMessage(interactionMessage);
-
         batch.setColor(Color.WHITE);
+
+        renderHealth(height);
+
+        renderStage(width, height);
+
+        renderInventory(width, height);
+
+        renderWeapons(height, stageNumber);
+
+        float notificationY = 8f;
+
+        // Avoid displaying the same
+        // achievement message twice.
+
+        boolean duplicateAchievement =
+
+            achievementTimer > 0f
+
+                && message != null
+
+                && message.startsWith(
+                "Achievement: Hidden Treasure"
+            );
+
+        if (message != null
+
+            && !message.isBlank()
+
+            && !duplicateAchievement) {
+
+            float panelHeight =
+                renderMessage(message, width);
+
+            notificationY += panelHeight + 8f;
+
+        } else if (achievementTimer <= 0f) {
+
+            drawCentered(
+                "WASD: Move   E: Interact   "
+                    + "SPACE: Shoot   P / ESC: Pause",
+                0f,
+                width,
+                16f,
+                Color.WHITE,
+                0.70f
+            );
+        }
+
+        if (achievementTimer > 0f) {
+
+            renderAchievement(
+                width,
+                notificationY
+            );
+        }
 
         batch.end();
     }
 
-    private void renderHearts() {
+    // =========================
+    // HEALTH
+    // =========================
 
-        for (int i = 0;
-             i < PlayerStats.MAX_LIVES;
-             i++) {
+    private void renderHealth(float height) {
 
-            if (i < lives) {
+        drawRect(
+            PANEL_COLOR,
+            8f,
+            height - 46f,
+            104f,
+            38f
+        );
 
-                batch.setColor(Color.WHITE);
+        for (
+            int i = 0;
+            i < PlayerStats.MAX_LIVES;
+            i++
+        ) {
 
-            } else {
-
-                batch.setColor(
-                    0.25f,
-                    0.25f,
-                    0.25f,
-                    0.85f
-                );
-            }
+            batch.setColor(
+                i < lives
+                    ? Color.WHITE
+                    : LOCKED_COLOR
+            );
 
             batch.draw(
                 heartIcon,
-                12f + i * 25f,
-                332f,
-                21f,
-                23f
+                17f + i * 28f,
+                height - 38f,
+                23f,
+                25f
             );
         }
 
         batch.setColor(Color.WHITE);
     }
 
-    private void renderStage(int stageNumber) {
+    // =========================
+    // STAGE TITLE
+    // =========================
 
-        font.getData().setScale(1.25f);
+    private void renderStage(
+        float width,
+        float height
+    ) {
 
-        font.setColor(Color.WHITE);
-
-        centerText(
-            "Stage " + stageNumber,
-            WIDTH / 2f,
-            350f
+        drawRect(
+            PANEL_COLOR,
+            width / 2f - 60f,
+            height - 38f,
+            120f,
+            30f
         );
 
-        font.getData().setScale(0.9f);
+        drawCentered(
+            stageText,
+            0f,
+            width,
+            height - 16f,
+            Color.WHITE,
+            1.15f
+        );
     }
 
-    private void renderInventory() {
+    // =========================
+    // COIN, KEY AND MAP
+    // =========================
 
-        font.setColor(Color.WHITE);
+    private void renderInventory(
+        float width,
+        float height
+    ) {
+
+        float panelX =
+            width - 108f;
+
+        float panelHeight = 64f;
+
+        if (hasMap) {
+            panelHeight += 34f;
+        }
+
+        if (hasTreasure) {
+            panelHeight += 28f;
+        }
+
+        drawRect(
+            PANEL_COLOR,
+            panelX,
+            height - panelHeight - 8f,
+            100f,
+            panelHeight
+        );
 
         // Coin.
 
         batch.draw(
             coinIcon,
-            485f, 337f,
-            16f, 18f
+            panelX + 10f,
+            height - 34f,
+            20f,
+            21f
         );
 
-        font.draw(
-            batch,
+        drawText(
             coinText,
-            506f,
-            351f
+            panelX + 43f,
+            height - 17f,
+            Color.WHITE,
+            1f
         );
 
         // Key.
 
         batch.draw(
             keyIcon,
-            538f, 335f,
-            16f, 21f
+            panelX + 11f,
+            height - 63f,
+            19f,
+            25f
         );
 
-        font.draw(
-            batch,
+        drawText(
             keyText,
-            559f,
-            351f
+            panelX + 43f,
+            height - 46f,
+            Color.WHITE,
+            1f
         );
 
-        // Map appears after exchange.
+        float nextY = height - 98f;
+
+        // Map ownership.
 
         if (hasMap) {
 
             batch.draw(
                 mapIcon,
-                597f, 332f,
-                24f, 24f
+                panelX + 5f,
+                nextY,
+                30f,
+                30f
             );
+
+            drawText(
+                "MAP",
+                panelX + 43f,
+                nextY + 20f,
+                Color.GOLD,
+                0.85f
+            );
+
+            nextY -= 28f;
         }
 
-        // Hidden Treasure icon.
+        // Collectible ownership.
 
-        if (hiddenTreasure) {
+        if (hasTreasure) {
+
+            if (!hasMap) {
+                nextY = height - 96f;
+            }
 
             batch.draw(
                 treasureIcon,
-                454f, 334f,
-                23f, 23f
+                panelX + 8f,
+                nextY,
+                24f,
+                24f
+            );
+
+            drawText(
+                "RELIC",
+                panelX + 43f,
+                nextY + 17f,
+                Color.GOLD,
+                0.75f
             );
         }
     }
 
-    private void renderWeapon() {
+    // =========================
+    // WEAPON HUD
+    // =========================
 
-        float x = 12f;
+    private void renderWeapons(
+        float height,
+        int stageNumber
+    ) {
 
-        float y = 285f;
+        if (!bananaOwned
 
-        if (!bananaWeapon && !acornWeapon) {
+            && !acornOwned
+
+            && stageNumber == 1) {
 
             return;
         }
 
-        panel(
-            x, y,
-            acornWeapon ? 128f : 90f,
-            29f,
-            0.68f
+        boolean showAcornSlot =
+            stageNumber >= 2 || acornOwned;
+
+        float panelWidth =
+            showAcornSlot ? 104f : 61f;
+
+        drawRect(
+            PANEL_COLOR,
+            8f,
+            height - 114f,
+            panelWidth,
+            62f
         );
 
-        if (bananaWeapon) {
+        renderWeaponSlot(
+            bananaIcon,
+            "BAN",
+            bananaOwned,
+            activeWeapon == WeaponType.BANANA,
+            15f,
+            height - 91f
+        );
 
-            if (activeWeapon == WeaponType.BANANA) {
+        if (showAcornSlot) {
 
-                batch.setColor(
-                    Color.GOLD
-                );
-
-                batch.draw(
-                    whiteTexture,
-                    x + 3f,
-                    y + 3f,
-                    24f,
-                    23f
-                );
-
-                batch.setColor(
-                    0.20f, 0.20f, 0.20f, 1f
-                );
-
-                batch.draw(
-                    whiteTexture,
-                    x + 5f,
-                    y + 5f,
-                    20f,
-                    19f
-                );
-            }
-
-            batch.setColor(Color.WHITE);
-
-            batch.draw(
-                bananaIcon,
-                x + 5f,
-                y + 5f,
-                20f,
-                20f
+            renderWeaponSlot(
+                acornIcon,
+                "NUT",
+                acornOwned,
+                activeWeapon == WeaponType.ACORN,
+                58f,
+                height - 91f
             );
         }
 
-        if (acornWeapon) {
+        String hint =
+            bananaOwned && acornOwned
+                ? "Q: Switch"
+                : "SPACE";
 
-            if (activeWeapon == WeaponType.ACORN) {
+        drawCentered(
+            hint,
+            8f,
+            panelWidth,
+            height - 99f,
+            Color.WHITE,
+            0.65f
+        );
+    }
 
-                batch.setColor(Color.GOLD);
+    private void renderWeaponSlot(
+        TextureRegion icon,
+        String fallbackText,
+        boolean owned,
+        boolean active,
+        float x,
+        float y
+    ) {
 
-                batch.draw(
-                    whiteTexture,
-                    x + 34f,
-                    y + 3f,
-                    24f,
-                    23f
-                );
+        // Active weapon has a gold border.
 
-                batch.setColor(
-                    0.20f, 0.20f, 0.20f, 1f
-                );
+        drawRect(
+            active
+                ? ACTIVE_BORDER
+                : INACTIVE_BORDER,
+            x, y,
+            38f, 38f
+        );
 
-                batch.draw(
-                    whiteTexture,
-                    x + 36f,
-                    y + 5f,
-                    20f,
-                    19f
-                );
-            }
+        drawRect(
+            SLOT_COLOR,
+            x + 2f,
+            y + 2f,
+            34f,
+            34f
+        );
 
-            batch.setColor(Color.WHITE);
+        if (icon != null) {
 
-            if (acornIcon != null) {
+            batch.setColor(
+                owned
+                    ? Color.WHITE
+                    : LOCKED_COLOR
+            );
 
-                batch.draw(
-                    acornIcon,
-                    x + 36f,
-                    y + 5f,
-                    20f,
-                    18f
-                );
+            float size = 30f;
+
+            float iconWidth = size;
+            float iconHeight = size;
+
+            float ratio =
+                (float) icon.getRegionWidth()
+                    / icon.getRegionHeight();
+
+            if (ratio > 1f) {
+
+                iconHeight = size / ratio;
 
             } else {
 
-                font.setColor(Color.GOLD);
-
-                font.draw(
-                    batch,
-                    "A",
-                    x + 41f,
-                    y + 20f
-                );
+                iconWidth = size * ratio;
             }
 
-            font.setColor(Color.WHITE);
-
-            font.draw(
-                batch,
-                "Q / SPC",
-                x + 65f,
-                y + 19f
+            batch.draw(
+                icon,
+                x + (38f - iconWidth) / 2f,
+                y + (38f - iconHeight) / 2f,
+                iconWidth,
+                iconHeight
             );
+
+            batch.setColor(Color.WHITE);
 
         } else {
 
-            font.setColor(Color.WHITE);
-
-            font.draw(
-                batch,
-                "SPACE",
-                x + 34f,
-                y + 19f
+            drawCentered(
+                fallbackText,
+                x,
+                38f,
+                y + 24f,
+                owned
+                    ? Color.WHITE
+                    : LOCKED_COLOR,
+                0.7f
             );
         }
     }
 
-    private void renderControls() {
+    // =========================
+    // INTERACTION MESSAGE
+    // =========================
 
-        font.getData().setScale(0.8f);
+    private float renderMessage(
+        String message,
+        float width
+    ) {
 
-        font.setColor(Color.WHITE);
-
-        panel(
-            0f, 0f,
-            WIDTH, 18f,
-            0.60f
-        );
-
-        centerText(
-            "WASD: Move   E: Interact   "
-                + "SPACE: Shoot   Q: Switch   P: Pause",
-
-            WIDTH / 2f,
-            14f
-        );
-
-        font.getData().setScale(0.9f);
-    }
-
-    private void renderMessage(String message) {
-
-        if (message == null
-            || message.isBlank()) {
-
-            return;
-        }
-
-        float panelWidth = 460f;
+        float panelWidth =
+            Math.min(450f, width - 16f);
 
         float x =
-            (WIDTH - panelWidth) / 2f;
+            (width - panelWidth) / 2f;
 
-        panel(
-            x, 22f,
-            panelWidth, 29f,
-            0.78f
-        );
+        font.getData().setScale(0.85f);
 
-        font.setColor(
-            message.contains("Hidden Treasure")
-                ? Color.GOLD
-                : Color.WHITE
-        );
-
-        centerText(
+        layout.setText(
+            font,
             message,
-            WIDTH / 2f,
+            Color.WHITE,
+            panelWidth - 16f,
+            Align.center,
+            true
+        );
+
+        float panelHeight =
+            Math.max(
+                28f,
+                layout.height + 14f
+            );
+
+        drawRect(
+            PANEL_COLOR,
+            x,
+            8f,
+            panelWidth,
+            panelHeight
+        );
+
+        font.draw(
+            batch,
+            layout,
+            x + 8f,
+            8f + panelHeight - 7f
+        );
+
+        return panelHeight;
+    }
+
+    // =========================
+    // ACHIEVEMENT NOTIFICATION
+    // =========================
+
+    private void renderAchievement(
+        float width,
+        float y
+    ) {
+
+        float panelWidth = 270f;
+
+        float x =
+            (width - panelWidth) / 2f;
+
+        // Gold outer border.
+
+        drawRect(
+            ACTIVE_BORDER,
+            x,
+            y,
+            panelWidth,
             42f
         );
 
-        font.setColor(Color.WHITE);
-    }
+        // Inner background.
 
-    // =========================
-    // DRAW HELPERS
-    // =========================
-
-    private void panel(
-        float x,
-        float y,
-        float width,
-        float height,
-        float alpha
-    ) {
-
-        batch.setColor(
-            0.05f,
-            0.07f,
-            0.08f,
-            alpha
+        drawRect(
+            PANEL_COLOR,
+            x + 2f,
+            y + 2f,
+            panelWidth - 4f,
+            38f
         );
 
         batch.draw(
+            treasureIcon,
+            x + 8f,
+            y + 5f,
+            32f,
+            32f
+        );
+
+        drawText(
+            "Achievement Unlocked!",
+            x + 47f,
+            y + 32f,
+            Color.GOLD,
+            0.85f
+        );
+
+        drawText(
+            "Hidden Treasure",
+            x + 47f,
+            y + 15f,
+            Color.WHITE,
+            0.75f
+        );
+    }
+
+    // =========================
+    // DRAWING HELPERS
+    // =========================
+
+    private void drawRect(
+        Color color,
+        float x,
+        float y,
+        float width,
+        float height
+    ) {
+
+        batch.setColor(color);
+
+        batch.draw(
             whiteTexture,
-            x,
-            y,
-            width,
-            height
+            x, y,
+            width, height
         );
 
         batch.setColor(Color.WHITE);
     }
 
-    private void centerText(
+    private void drawText(
         String text,
-        float centerX,
-        float y
+        float x,
+        float y,
+        Color color,
+        float scale
     ) {
+
+        font.getData().setScale(scale);
+
+        font.setColor(color);
+
+        font.draw(
+            batch,
+            text,
+            x,
+            y
+        );
+    }
+
+    private void drawCentered(
+        String text,
+        float x,
+        float width,
+        float y,
+        Color color,
+        float scale
+    ) {
+
+        font.getData().setScale(scale);
+
+        font.setColor(color);
 
         layout.setText(
             font,
@@ -653,14 +979,19 @@ public class GameHUD {
         font.draw(
             batch,
             layout,
-
-            centerX - layout.width / 2f,
-
+            x + (width - layout.width) / 2f,
             y
         );
     }
 
-    public void resize(int width, int height) {
+    // =========================
+    // WINDOW RESIZE
+    // =========================
+
+    public void resize(
+        int width,
+        int height
+    ) {
 
         viewport.update(
             width,
@@ -670,21 +1001,15 @@ public class GameHUD {
     }
 
     // =========================
-    // CLEANUP
+    // RESOURCE CLEANUP
     // =========================
 
     public void dispose() {
 
         setStats(null);
 
-        batch.dispose();
-
-        font.dispose();
-
         itemSheet.dispose();
-
         fruitSheet.dispose();
-
         treasureSheet.dispose();
 
         whiteTexture.dispose();
@@ -693,5 +1018,8 @@ public class GameHUD {
 
             acornTexture.dispose();
         }
+
+        font.dispose();
+        batch.dispose();
     }
 }

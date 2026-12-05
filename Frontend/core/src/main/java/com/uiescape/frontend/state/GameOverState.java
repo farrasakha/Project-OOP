@@ -1,17 +1,20 @@
 package com.uiescape.frontend.state;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Color;
-
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 
-public class GameOverState extends UiState {
+import com.uiescape.frontend.ui.MenuRenderer;
+
+public class GameOverState implements GameState {
+
+    private final GameManager manager;
 
     private Label statusLabel;
 
     public GameOverState(GameManager manager) {
-
-        super(manager);
+        this.manager = manager;
     }
 
     @Override
@@ -19,41 +22,39 @@ public class GameOverState extends UiState {
 
         manager.getAudio().setMusicPaused(true);
 
-        super.enter();
-    }
+        MenuRenderer ui = manager.getMenu();
 
-    @Override
-    protected void build() {
+        ui.activate();
 
-        label(
+        ui.label(
             "GAME OVER",
-            165, 235,
-            310, 45,
+            350, 490,
+            580, 100,
             2f,
             Color.SALMON
         );
 
-        button(
-            "retry",
+        ui.button(
+            "button_retry",
             "RETRY",
-            240, 165,
-            160, 53,
+            450, 350,
+            380, 110,
             manager::retryStage
         );
 
-        button(
-            "main_menu",
+        ui.button(
+            "button_main_menu",
             "MAIN MENU",
-            240, 105,
-            160, 53,
+            450, 220,
+            380, 110,
             manager::showMenu
         );
 
-        statusLabel = label(
+        statusLabel = ui.label(
             "",
-            175, 72,
-            290, 25,
-            0.8f,
+            350, 125,
+            580, 65,
+            0.75f,
             Color.WHITE
         );
     }
@@ -61,15 +62,21 @@ public class GameOverState extends UiState {
     @Override
     public void handleInput(float delta) {
 
-        if (pressed(Input.Keys.ENTER)) {
+        if (Gdx.input.isKeyJustPressed(
+            Input.Keys.ENTER
+        )) {
 
             manager.retryStage();
 
-        } else if (pressed(Input.Keys.ESCAPE)) {
+        } else if (Gdx.input.isKeyJustPressed(
+            Input.Keys.ESCAPE
+        )) {
 
             manager.showMenu();
 
-        } else if (pressed(Input.Keys.S)) {
+        } else if (Gdx.input.isKeyJustPressed(
+            Input.Keys.S
+        )) {
 
             manager.retrySave();
         }
@@ -78,19 +85,19 @@ public class GameOverState extends UiState {
     @Override
     public void update(float delta) {
 
-        super.update(delta);
-
         statusLabel.setText(
             manager.getSaveStatus()
         );
     }
 
     @Override
-    protected void renderBackground() {
+    public void render() {
 
         manager.renderGameplay();
 
-        manager.getMenuRenderer()
-            .renderOverlay(stage.getViewport());
+        manager.getMenu().render(
+            MenuRenderer.Mode.OVERLAY,
+            0f
+        );
     }
 }

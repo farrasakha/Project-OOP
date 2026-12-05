@@ -1,16 +1,19 @@
 package com.uiescape.frontend.state;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 
 import com.uiescape.frontend.ui.AccountForm;
+import com.uiescape.frontend.ui.MenuRenderer;
 
-public class RegisterState extends UiState {
+public class RegisterState implements GameState {
+
+    private final GameManager manager;
 
     private AccountForm form;
 
     public RegisterState(GameManager manager) {
-
-        super(manager);
+        this.manager = manager;
     }
 
     @Override
@@ -18,15 +21,12 @@ public class RegisterState extends UiState {
 
         manager.playMenuMusic();
 
-        super.enter();
-    }
+        MenuRenderer ui = manager.getMenu();
 
-    @Override
-    protected void build() {
+        ui.activate();
 
         form = new AccountForm(
-            stage,
-            assets,
+            ui,
             true,
             this::register,
             () -> manager.showLogin("")
@@ -37,8 +37,6 @@ public class RegisterState extends UiState {
         String username,
         String password
     ) {
-
-        manager.getAudio().playSfx("click");
 
         form.setMessage(
             "Creating account...",
@@ -52,14 +50,12 @@ public class RegisterState extends UiState {
             (account, error) -> {
 
                 if (!manager.isCurrent(this)) {
-
                     return;
                 }
 
                 if (error != null) {
 
                     form.setBusy(false);
-
                     form.setMessage(error, true);
 
                     return;
@@ -75,18 +71,30 @@ public class RegisterState extends UiState {
     @Override
     public void handleInput(float delta) {
 
-        if (pressed(Input.Keys.ESCAPE)
-            && !form.isBusy()) {
+        if (Gdx.input.isKeyJustPressed(
+            Input.Keys.ESCAPE
+        ) && !form.isBusy()) {
 
             manager.showLogin("");
 
             return;
         }
 
-        if (pressed(Input.Keys.ENTER)) {
+        if (Gdx.input.isKeyJustPressed(
+            Input.Keys.ENTER
+        )) {
 
             form.submit();
         }
+    }
+
+    @Override
+    public void render() {
+
+        manager.getMenu().render(
+            MenuRenderer.Mode.MENU,
+            0f
+        );
     }
 
     @Override
@@ -95,10 +103,7 @@ public class RegisterState extends UiState {
         if (form != null) {
 
             form.clearPassword();
-
             form = null;
         }
-
-        super.exit();
     }
 }
