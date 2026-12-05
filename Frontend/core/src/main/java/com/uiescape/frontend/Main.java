@@ -11,7 +11,7 @@ import com.uiescape.frontend.level.Level;
 import com.uiescape.frontend.player.PlayerStats;
 import com.uiescape.frontend.state.GameManager;
 
-public class Main extends ApplicationAdapter {
+public class  Main extends ApplicationAdapter {
 
     // Enable only during development.
     private static final boolean DEBUG_LEVEL_SELECT = true;
@@ -25,9 +25,7 @@ public class Main extends ApplicationAdapter {
     private int stageIndex;
     private boolean startingBananaWeapon;
 
-    // =========================
-    // APPLICATION INITIALIZATION
-    // =========================
+    private float shootCooldown;
 
     @Override
     public void create() {
@@ -44,27 +42,14 @@ public class Main extends ApplicationAdapter {
         gameManager.showMenu();
     }
 
-    // =========================
-    // START STAGE
-    // =========================
-
-    private void startStage(
-        int newStageIndex,
-        int startingLives,
-        boolean carryBananaWeapon
-    ) {
-
-        clearStage();
-
-        // Check stage availability
+    private void startStage(int newStageIndex, PlayerStats startingStats) {
+        disposeStage();
         if (!Level.isReady(newStageIndex)) {
-
             Gdx.app.error(
                 "Main",
                 "Stage tidak tersedia: "
                     + newStageIndex
             );
-
             gameManager.showVictory();
 
             return;
@@ -84,7 +69,21 @@ public class Main extends ApplicationAdapter {
             startingBananaWeapon
         );
 
-        PlayerStats stats = session.getStats();
+        player.setCollisions(
+            level.getCollisions()
+        );
+
+        // PLAYER DATA
+        stats = startingStats;
+
+        Rectangle monkeySpawn = level.getMonkeySpawn();
+        monkey = new Monkey(monkeySpawn.x, monkeySpawn.y,
+            level.getPatrolMinY(), level.getPatrolMaxY());
+
+        projectiles = new ProjectileSystem(bananaImage, peelAnimation);
+        mediator = new InteractionMediator(level, new InventoryAdapter(stats));
+
+        // OBSERVER
 
         // Register HUD observer
         hud.setStats(stats);
@@ -96,6 +95,8 @@ public class Main extends ApplicationAdapter {
         stats.addListener(
             gameStateListener
         );
+
+        shootCooldown = 0f;
     }
 
     // =========================
@@ -103,65 +104,41 @@ public class Main extends ApplicationAdapter {
     // =========================
 
     private void handleGameFlow() {
-
-        // Shortcut for Level 2 testing
-        if (DEBUG_LEVEL_SELECT
-
-            && gameManager.getState()
-            == GameManager.State.MAIN_MENU
-
-            && Gdx.input.isKeyJustPressed(
-            Input.Keys.F2
-        )
-
-            && Level.isReady(1)) {
-
-            startStage(
-                1,
-                PlayerStats.MAX_LIVES,
-                true
-            );
-
-            return;
-        }
-
-        GameManager.Action action =
-            gameManager.handleInput();
+        GameManager.Action action = gameManager.handleInput();
 
         switch (action) {
 
             case START:
-
                 startStage(
                     0,
-                    PlayerStats.MAX_LIVES,
-                    false
+                    new PlayerStats(PlayerStats.MAX_LIVES)
                 );
-
                 break;
 
             case RESTART:
-
                 startStage(
                     stageIndex,
-                    PlayerStats.MAX_LIVES,
-                    startingBananaWeapon
+                    new PlayerStats(PlayerStats.MAX_LIVES)
                 );
-
                 break;
 
             case NEXT:
-
-                nextStage();
-
+                int nextIndex = stageIndex + 1;
+                if (Level.isReady(nextIndex)) {
+                    PlayerStats nextStats = stats.createNextStageStats();
+                    startStage(
+                        nextIndex,
+                        nextStats
+                    );
+                } else {
+                    disposeStage();
+                    gameManager.showVictory();
+                }
                 break;
 
             case MENU:
-
-                clearStage();
-
+                disposeStage();
                 gameManager.showMenu();
-
                 break;
 
             default:
@@ -169,45 +146,110 @@ public class Main extends ApplicationAdapter {
         }
     }
 
-    // =========================
-    // LEVEL PROGRESSION
-    // =========================
-
-    private void nextStage() {
-
-        int nextIndex = stageIndex + 1;
-
-        if (!Level.isReady(nextIndex)) {
-
-            clearStage();
-
-            gameManager.showVictory();
-
+    private void updatePlaying(float delta) {
+        if (level == null) {
             return;
         }
 
-        PlayerStats stats = session.getStats();
+        // UPDATE PLAYER
+        stats.update(delta);
+        player.update(delta);
 
-        if (stats == null) {
-            return;
-        }
-
-        int remainingLives =
-            stats.getLives();
-
-        boolean keepBananaWeapon =
-            stats.hasBananaWeapon();
-
-        startStage(
-            nextIndex,
-            remainingLives,
-            keepBananaWeapon
+        // ITEM DAN INTERAKSI
+        mediator.update(
+            player.getBounds(),
+            Gdx.input.isKeyJustPressed(Input.Keys.E),
+            delta
         );
+
+        // PLAYER SHOOT
+        shootCooldown = Math.max(
+            0f, shootCooldown - delta
+        );
+
+        if (shootCooldown <= 0f && player.isAttackRequested(stats)) {
+            projectiles.shoot(
+                false,
+                player.getShootX(),
+                player.getShootY(),
+                player.getFacingX(),
+                player.getFacingY()
+            );
+            shootCooldown = 0.25f;
+        }
+
+        // MONKEY MOVEMENT
+        monkey.update(delta);
+
+        // PROJECTILE COLLISION DAN DAMAGE
+        projectiles.update(
+            delta,
+            player,
+            stats,
+            monkey,
+            level
+        );
+
+        // UPDATE PLAYER DAMAGE EFFECT
+        player.updateDamageEffect(delta, stats);
+
+        // GAME OVER CHECK
+        if (!gameManager.isPlaying()) {
+            return;
+        }
+
+        // MONKEY SHOOT
+        monkey.tryShoot(
+            player,
+            projectiles
+        );
+
+        // CEK FINISH
+        if (mediator.checkFinish(player.getBounds(), monkey.isStunned())) {
+            gameManager.completeLevel();
+        }
     }
 
-    // =========================
-    // GAME LOOP
-    // =========================
+    private void renderStage() {
+        if (level == null) {
+            return;
+        }
+
+        // MAP BACKGROUND
+        level.renderBackground();
+
+        batch.setProjectionMatrix(
+            level.getCamera().combined
+        );
+
+        batch.begin();
+
+        // ITEMS
+        level.renderItems(batch);
+        mediator.renderDrops(batch, bananaImage);
+
+        // MONKEY
+        monkey.render(batch);
+
+        // PLAYER
+        player.render(batch);
+
+        // PROJECTILES
+        projectiles.render(batch);
+
+        batch.end();
+
+        // MAP FOREGROUND
+        level.renderForeground();
+
+        // HUD
+        hud.renderPlaying(
+            stageIndex + 1,
+            mediator.getMessage(
+                player.getBounds()
+            )
+        );
+    }
 
     @Override
     public void render() {
@@ -337,8 +379,5 @@ public class Main extends ApplicationAdapter {
             hud = null;
         }
     }
-
-    player.updateDamageEffect(delta, stats);
-    stats.update(delta);
 }
 

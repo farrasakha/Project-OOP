@@ -221,6 +221,10 @@ public class Player {
         return height;
     }
 
+    public boolean isAttackRequested(PlayerStats stats) {
+        return stats.canAttack() && Gdx.input.isKeyJustPressed(Input.Keys.SPACE);
+    }
+
     public void dispose() {
         spriteSheet.dispose();
     }
