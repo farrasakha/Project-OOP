@@ -21,7 +21,7 @@ import com.uiescape.frontend.projectiles.ProjectileSystem;
 
 import com.uiescape.frontend.state.GameManager;
 
-public class Main extends ApplicationAdapter {
+public class  Main extends ApplicationAdapter {
 
     private SpriteBatch batch;
     private GameHUD hud;

@@ -133,4 +133,8 @@ public class PlayerStats {
     public boolean isInvulnerable() {
         return invulnerabilityTime > 0f;
     }
+
+    public boolean canAttack() {
+        return lives > 0 && bananaWeapon;
+    }
 }
