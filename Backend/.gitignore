@@ -1,0 +1,45 @@
+# Gradle
+.gradle/
+build/
+out/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# Other IDEs
+.vscode/
+.settings/
+.classpath
+.project
+bin/
+
+# Local database
+data/
+*.mv.db
+*.trace.db
+*.lock.db
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+application-local.properties
+application-secret.properties
+application-secrets.properties
+secrets/
+*.pem
+*.key
+*.p12
+*.jks
+
+# Logs
+*.log
+
+# Generated help
+HELP.md
+
+# Keep Gradle Wrapper
+!gradle/wrapper/gradle-wrapper.jar
