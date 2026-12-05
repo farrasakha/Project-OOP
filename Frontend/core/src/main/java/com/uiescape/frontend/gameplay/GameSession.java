@@ -23,6 +23,8 @@ import com.uiescape.frontend.level.InteractionMediator;
 import com.uiescape.frontend.level.EntityFactory.EnemyType;
 import com.uiescape.frontend.level.EntityFactory.EnemySpawn;
 
+import com.uiescape.frontend.input.InputHandler;
+
 import com.uiescape.frontend.enemy.Enemy;
 import com.uiescape.frontend.enemy.Monkey;
 import com.uiescape.frontend.enemy.Lizard;
@@ -53,7 +55,8 @@ public class GameSession {
     private Monkey monkey;
     private ProjectileSystem projectiles;
     private InteractionMediator mediator;
-
+    private InputHandler inputHandler;
+    private boolean interactionRequested;
     private float shootCooldown;
 
 
@@ -156,6 +159,15 @@ public class GameSession {
             new InventoryAdapter(stats)
         );
 
+        inputHandler = new InputHandler(
+            player,
+            stats,
+            this::shootActiveWeapon,
+            () -> interactionRequested = true
+        );
+
+        interactionRequested = false;
+
         shootCooldown = 0f;
     }
 
@@ -220,85 +232,167 @@ public class GameSession {
     // =========================
 
 
+
     public boolean update(float delta) {
-        if (!hasStage() || stats.isDead()) { return false; }
 
-        // UPDATE PLAYER
+        if (!hasStage()
+            || stats == null
+            || stats.isDead()) {
+
+            return false;
+        }
+
+        // =========================
+        // PLAYER UPDATE
+        // =========================
+
         stats.update(delta);
-        player.update(delta);
 
+        inputHandler.handleMovement(delta);
+
+        // =========================
         // ITEM INTERACTION
+        // =========================
+
+        interactionRequested = false;
+
+        inputHandler.handleInteraction(delta);
+
         mediator.update(
+
             player.getBounds(),
-            Gdx.input.isKeyJustPressed(Input.Keys.E),
+
+            interactionRequested,
+
             delta
         );
 
-        // PLAYER SHOOTING
-        shootCooldown = Math.max(0f, shootCooldown - delta);
-        handleShooting();
+        // =========================
+        // COMBAT INPUT
+        // =========================
 
+        shootCooldown = Math.max(
+            0f,
+            shootCooldown - delta
+        );
+
+        inputHandler.handleCombat(delta);
+
+        // =========================
         // ENEMY MOVEMENT
+        // =========================
+
         for (Enemy enemy : enemies) {
-            enemy.update(delta, level);
+
+            enemy.update(
+                delta,
+                level
+            );
         }
 
+        // =========================
         // PROJECTILE SYSTEM
+        // =========================
+
         projectiles.update(
+
             delta,
+
             player,
+
             stats,
+
             enemies,
+
             level
         );
 
         if (stats.isDead()) {
-            player.updateDamageEffect(delta, stats);
+
+            player.updateDamageEffect(
+                delta,
+                stats
+            );
+
             return false;
         }
 
+        // =========================
         // ENEMY ATTACK
+        // =========================
+
         for (Enemy enemy : enemies) {
+
             enemy.attack(
+
                 player,
+
                 stats,
+
                 projectiles,
+
                 delta
             );
 
             if (stats.isDead()) {
-                player.updateDamageEffect(delta, stats);
+
+                player.updateDamageEffect(
+                    delta,
+                    stats
+                );
+
                 return false;
             }
         }
 
+        // =========================
         // PLAYER DAMAGE FEEDBACK
-        player.updateDamageEffect(delta, stats);
+        // =========================
 
-        // CHECK LEVEL COMPLETION
-        boolean monkeyStunned = monkey != null && monkey.isStunned();
-
-        return mediator.checkFinish(
-            player.getBounds(),
-            monkeyStunned
+        player.updateDamageEffect(
+            delta,
+            stats
         );
+
+        // =========================
+        // LEVEL COMPLETION
+        // =========================
+
+        boolean monkeyStunned =
+            monkey != null
+                && monkey.isStunned();
+
+        boolean finished =
+            mediator.checkFinish(
+                player.getBounds(),
+                monkeyStunned
+            );
+
+        if (finished) {
+            return stats.markStageCompleted();
+        }
+
+        return false;
     }
+
 
 
     // =========================
     // PLAYER SHOOTING
     // =========================
 
-    private void handleShooting() {
-        if (player.isWeaponSwitchRequested()) {
-            stats.switchWeapon();
+
+    private void shootActiveWeapon() {
+        if (stats == null || !stats.canAttackWithActiveWeapon()) {
+            return;
         }
 
-        if (player.isAttackRequested(stats)) {
-            ProjectileType activeProjectile = stats.getActiveWeapon().getProjectileType();
-            shootPlayer(activeProjectile);
-        }
+        ProjectileType activeProjectile =
+            stats.getActiveWeapon().getProjectileType();
+
+        shootPlayer(activeProjectile);
     }
+
 
 
     public boolean shootPlayer(ProjectileType type) {
@@ -449,19 +543,16 @@ public class GameSession {
             level = null;
         }
 
+        inputHandler = null;
+        interactionRequested = false;
         mediator = null;
-
         stats = null;
-
         shootCooldown = 0f;
     }
 
     public void dispose() {
-
         clearStage();
-
         batch.dispose();
-
         fruitSheet.dispose();
     }
 
@@ -469,68 +560,55 @@ public class GameSession {
     // INVENTORY ADAPTER
     // =========================
 
-    private static final class InventoryAdapter
-
-        implements InteractionMediator.Inventory {
-
+    private static final class InventoryAdapter implements InteractionMediator.Inventory {
         private final PlayerStats stats;
 
         InventoryAdapter(PlayerStats stats) {
-
             this.stats = stats;
         }
 
         @Override
         public void addCoin() {
-
             stats.addCoin();
         }
 
         @Override
         public void addKey() {
-
             stats.addKey();
         }
 
         @Override
         public boolean useKey() {
-
             return stats.useKey();
         }
 
         @Override
         public boolean addLife() {
-
             return stats.addLife();
         }
 
         @Override
         public void unlockBananaWeapon() {
-
             stats.unlockBananaWeapon();
         }
 
         @Override
         public void unlockNutWeapon() {
-
             stats.unlockNutWeapon();
         }
 
         @Override
         public void unlockSecretCollectible() {
-
             stats.unlockSecretCollectible();
         }
 
         @Override
         public boolean hasMap() {
-
             return stats.hasMap();
         }
 
         @Override
         public boolean exchangeMap(int cost) {
-
             return stats.exchangeMap(cost);
         }
     }
