@@ -20,11 +20,15 @@ import com.uiescape.frontend.service.ProgressService.Progress;
 
 public class GameManager {
 
-    private static final boolean DEBUG_LEVEL_SELECT = true;
+    // Enable F2 and F3 for testing.
+
+    private static final boolean DEBUG_LEVEL_SELECT =
+        true;
 
     // Compatibility with older classes.
 
     public enum State {
+
         MAIN_MENU,
         PLAYING,
         PAUSED,
@@ -41,6 +45,7 @@ public class GameManager {
     private final GameHUD hud;
 
     private final AuthService authService;
+
     private final ProgressService progressService;
 
     private final MenuRenderer menu;
@@ -50,6 +55,7 @@ public class GameManager {
     // =========================
 
     private GameState currentState;
+
     private GameState pendingState;
 
     private final Command pauseCommand;
@@ -69,6 +75,7 @@ public class GameManager {
     private boolean saveInFlight;
 
     private String saveError = "";
+
     private String menuMessage = "";
 
     private int accountGeneration;
@@ -110,8 +117,11 @@ public class GameManager {
     ) {
 
         this.session = session;
+
         this.hud = hud;
+
         this.authService = authService;
+
         this.progressService = progressService;
 
         menu = new MenuRenderer(
@@ -132,7 +142,9 @@ public class GameManager {
     // STATE TRANSITIONS
     // =========================
 
-    public void changeState(GameState nextState) {
+    public void changeState(
+        GameState nextState
+    ) {
 
         if (pendingState == null) {
 
@@ -143,10 +155,12 @@ public class GameManager {
     private boolean applyPendingState() {
 
         if (pendingState == null) {
+
             return false;
         }
 
-        GameState next = pendingState;
+        GameState next =
+            pendingState;
 
         pendingState = null;
 
@@ -169,31 +183,38 @@ public class GameManager {
         return true;
     }
 
-    public boolean isCurrent(GameState state) {
+    public boolean isCurrent(
+        GameState state
+    ) {
 
         return currentState == state
+
             && pendingState == null;
     }
 
     public void update(float delta) {
 
         if (applyPendingState()) {
+
             return;
         }
 
         if (currentState == null) {
+
             return;
         }
 
         currentState.handleInput(delta);
 
         if (applyPendingState()) {
+
             return;
         }
 
         currentState.update(delta);
 
         if (applyPendingState()) {
+
             return;
         }
 
@@ -215,6 +236,7 @@ public class GameManager {
     public void showLogin(String message) {
 
         if (pendingState != null) {
+
             return;
         }
 
@@ -224,19 +246,24 @@ public class GameManager {
 
         username = null;
 
-        progress = new Progress(0, false);
+        progress =
+            new Progress(0, false);
 
         desiredProgress = progress;
 
         saveInFlight = false;
 
         saveError = "";
+
         menuMessage = "";
 
         debugRun = false;
 
         changeState(
-            new LoginState(this, message)
+            new LoginState(
+                this,
+                message
+            )
         );
     }
 
@@ -255,6 +282,7 @@ public class GameManager {
         accountGeneration++;
 
         this.username = username;
+
         this.progress = progress;
 
         desiredProgress = progress;
@@ -262,6 +290,7 @@ public class GameManager {
         saveInFlight = false;
 
         saveError = "";
+
         menuMessage = "";
 
         showMenu();
@@ -277,7 +306,9 @@ public class GameManager {
             return;
         }
 
-        showLogin("Logged out successfully.");
+        showLogin(
+            "Logged out successfully."
+        );
     }
 
     public void requestExit() {
@@ -300,6 +331,7 @@ public class GameManager {
     public void showMenu() {
 
         if (pendingState != null) {
+
             return;
         }
 
@@ -317,8 +349,12 @@ public class GameManager {
     public boolean canContinue() {
 
         return username != null
+
             && progress.canContinue()
-            && Level.isReady(1);
+
+            && Level.isReady(
+            progress.completedStages()
+        );
     }
 
     public void startNewGame() {
@@ -340,16 +376,24 @@ public class GameManager {
             return;
         }
 
+        // Completed 1 -> stage index 1 (Level 2).
+        // Completed 2 -> stage index 2 (Level 3).
+
         beginStage(
-            1,
+            progress.completedStages(),
             PlayerStats.MAX_LIVES,
             false
         );
     }
 
+    // =========================
+    // DEBUG LEVEL SELECT
+    // =========================
+
     public void debugLevelTwo() {
 
         if (!DEBUG_LEVEL_SELECT
+
             || !(currentState instanceof MenuState)) {
 
             return;
@@ -362,8 +406,24 @@ public class GameManager {
         );
     }
 
+    public void debugLevelThree() {
+
+        if (!DEBUG_LEVEL_SELECT
+
+            || !(currentState instanceof MenuState)) {
+
+            return;
+        }
+
+        beginStage(
+            2,
+            PlayerStats.MAX_LIVES,
+            true
+        );
+    }
+
     // =========================
-    // LEVEL LOADING
+    // BEGIN STAGE
     // =========================
 
     private void beginStage(
@@ -373,12 +433,15 @@ public class GameManager {
     ) {
 
         if (pendingState != null) {
+
             return;
         }
 
         if (username == null) {
 
-            showLogin("Please login first.");
+            showLogin(
+                "Please login first."
+            );
 
             return;
         }
@@ -394,7 +457,9 @@ public class GameManager {
         clearStage();
 
         stageIndex = index;
+
         startingLives = lives;
+
         debugRun = debug;
 
         menuMessage = "";
@@ -404,6 +469,10 @@ public class GameManager {
         );
     }
 
+    // =========================
+    // LOAD STAGE
+    // =========================
+
     public void loadPendingStage() {
 
         try {
@@ -411,6 +480,9 @@ public class GameManager {
             session.loadStage(
                 stageIndex,
                 startingLives,
+
+                // Level 2 starts with Banana.
+
                 stageIndex == 1
             );
 
@@ -425,11 +497,16 @@ public class GameManager {
             hud.setStats(stats);
 
             gameOverPending = false;
+
             hiddenTreasurePending = false;
 
-            stats.addListener(statsListener);
+            stats.addListener(
+                statsListener
+            );
 
-            stats.addEventListener(eventListener);
+            stats.addEventListener(
+                eventListener
+            );
 
             changeState(
                 new PlayingState(this)
@@ -450,6 +527,10 @@ public class GameManager {
         }
     }
 
+    // =========================
+    // RETRY STAGE
+    // =========================
+
     public void retryStage() {
 
         beginStage(
@@ -459,17 +540,45 @@ public class GameManager {
         );
     }
 
+    // =========================
+    // NEXT LEVEL
+    // =========================
+
     public void nextLevel() {
 
-        if (!session.hasStage()
-            || stageIndex != 0
-            || !session.getStats().isStageCompleted()) {
+        if (pendingState != null
+
+            || !session.hasStage()
+
+            || !session.getStats()
+            .isStageCompleted()) {
 
             return;
         }
 
+        int nextStageIndex =
+            stageIndex + 1;
+
+        if (nextStageIndex
+            >= Level.getStageCount()) {
+
+            return;
+        }
+
+        if (!Level.isReady(nextStageIndex)) {
+
+            menuMessage =
+                "Next stage is not available.";
+
+            return;
+        }
+
+        // Ensure local progress was saved.
+
         if (!debugRun
-            && progress.completedStages() < 1) {
+
+            && progress.completedStages()
+            < stageIndex + 1) {
 
             menuMessage =
                 "Save progress first. Press S to retry.";
@@ -477,18 +586,26 @@ public class GameManager {
             return;
         }
 
-        int remainingLives =
+        int nextLives =
             session.getStats().getLives();
 
+        // Level 3 always starts with three lives.
+
+        if (nextStageIndex == 2) {
+
+            nextLives =
+                PlayerStats.MAX_LIVES;
+        }
+
         beginStage(
-            1,
-            remainingLives,
+            nextStageIndex,
+            nextLives,
             debugRun
         );
     }
 
     // =========================
-    // PAUSE COMMAND
+    // PAUSE SYSTEM
     // =========================
 
     private void togglePause() {
@@ -499,7 +616,9 @@ public class GameManager {
                 new PausedState(this)
             );
 
-        } else if (currentState instanceof PausedState) {
+        } else if (
+            currentState instanceof PausedState
+        ) {
 
             resumeGame();
         }
@@ -555,6 +674,7 @@ public class GameManager {
     public void updateGameplay(float delta) {
 
         if (!session.hasStage()) {
+
             return;
         }
 
@@ -563,7 +683,7 @@ public class GameManager {
         boolean completed =
             session.update(delta);
 
-        // Save achievement.
+        // Save achievement immediately.
 
         if (hiddenTreasurePending) {
 
@@ -582,7 +702,7 @@ public class GameManager {
             }
         }
 
-        // Game Over has priority.
+        // Game Over takes priority.
 
         if (gameOverPending) {
 
@@ -605,7 +725,13 @@ public class GameManager {
         }
     }
 
+    // =========================
+    // COMPLETE STAGE
+    // =========================
+
     private void completeLevel() {
+
+        // Debug mode never saves progress.
 
         if (!debugRun) {
 
@@ -614,6 +740,7 @@ public class GameManager {
 
                 new Progress(
                     stageIndex + 1,
+
                     desiredProgress.hiddenTreasure()
                 )
             );
@@ -623,7 +750,10 @@ public class GameManager {
 
         menuMessage = "";
 
-        if (stageIndex + 1 >= Level.getStageCount()) {
+        // Final level leads directly to Victory.
+
+        if (stageIndex + 1
+            >= Level.getStageCount()) {
 
             changeState(
                 new VictoryState(this)
@@ -644,6 +774,7 @@ public class GameManager {
     public void renderGameplay() {
 
         if (!session.hasStage()) {
+
             return;
         }
 
@@ -651,12 +782,13 @@ public class GameManager {
 
         hud.renderPlaying(
             stageIndex + 1,
+
             session.getInteractionMessage()
         );
     }
 
     // =========================
-    // PROGRESS SYSTEM
+    // PROGRESS MANAGEMENT
     // =========================
 
     private Progress mergeProgress(
@@ -672,6 +804,7 @@ public class GameManager {
             ),
 
             first.hiddenTreasure()
+
                 || second.hiddenTreasure()
         );
     }
@@ -679,12 +812,14 @@ public class GameManager {
     private boolean hasUnsavedProgress() {
 
         return saveInFlight
+
             || !desiredProgress.equals(progress);
     }
 
     public void retrySave() {
 
         saveError = "";
+
         menuMessage = "";
 
         persistProgress();
@@ -693,7 +828,9 @@ public class GameManager {
     private void persistProgress() {
 
         if (username == null
+
             || saveInFlight
+
             || desiredProgress.equals(progress)) {
 
             return;
@@ -703,11 +840,14 @@ public class GameManager {
 
         saveError = "";
 
-        String account = username;
+        String account =
+            username;
 
-        int generation = accountGeneration;
+        int generation =
+            accountGeneration;
 
-        Progress requested = desiredProgress;
+        Progress requested =
+            desiredProgress;
 
         progressService.save(
             account,
@@ -715,7 +855,11 @@ public class GameManager {
 
             (saved, error) -> {
 
-                if (generation != accountGeneration) {
+                // Ignore results from old sessions.
+
+                if (generation
+                    != accountGeneration) {
+
                     return;
                 }
 
@@ -728,6 +872,8 @@ public class GameManager {
 
                     return;
                 }
+
+                // Ensure all requested progress was saved.
 
                 if (saved == null
 
@@ -754,6 +900,7 @@ public class GameManager {
                 );
 
                 saveError = "";
+
                 menuMessage = "";
 
                 if (!desiredProgress.equals(progress)) {
@@ -790,7 +937,7 @@ public class GameManager {
     }
 
     // =========================
-    // AUDIO SYSTEM
+    // AUDIO
     // =========================
 
     public AudioManager getAudio() {
@@ -800,9 +947,13 @@ public class GameManager {
 
     public void playMenuMusic() {
 
-        getAudio().playMusic("menu");
+        getAudio().playMusic(
+            "menu"
+        );
 
-        getAudio().setMusicPaused(false);
+        getAudio().setMusicPaused(
+            false
+        );
     }
 
     public void playStageMusic() {
@@ -811,7 +962,9 @@ public class GameManager {
             "level" + (stageIndex + 1)
         );
 
-        getAudio().setMusicPaused(false);
+        getAudio().setMusicPaused(
+            false
+        );
     }
 
     // =========================
@@ -867,17 +1020,32 @@ public class GameManager {
     // WINDOW RESIZE
     // =========================
 
-    public void resize(int width, int height) {
+    public void resize(
+        int width,
+        int height
+    ) {
 
-        menu.resize(width, height);
+        menu.resize(
+            width,
+            height
+        );
 
-        session.resize(width, height);
+        session.resize(
+            width,
+            height
+        );
 
-        hud.resize(width, height);
+        hud.resize(
+            width,
+            height
+        );
 
         if (currentState != null) {
 
-            currentState.resize(width, height);
+            currentState.resize(
+                width,
+                height
+            );
         }
     }
 
@@ -894,14 +1062,19 @@ public class GameManager {
 
         if (stats != null) {
 
-            stats.removeListener(statsListener);
+            stats.removeListener(
+                statsListener
+            );
 
-            stats.removeEventListener(eventListener);
+            stats.removeEventListener(
+                eventListener
+            );
         }
 
         session.clearStage();
 
         gameOverPending = false;
+
         hiddenTreasurePending = false;
     }
 

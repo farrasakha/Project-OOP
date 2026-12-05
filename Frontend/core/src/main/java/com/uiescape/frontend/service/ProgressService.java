@@ -1,5 +1,7 @@
 package com.uiescape.frontend.service;
 
+import com.uiescape.frontend.level.Level;
+
 public interface ProgressService {
 
     record Progress(
@@ -8,16 +10,25 @@ public interface ProgressService {
     ) {
 
         public boolean canContinue() {
-            return canContinue(2);
+
+            return canContinue(
+                Level.getStageCount()
+            );
         }
 
-        public boolean canContinue(int totalStages) {
+        public boolean canContinue(
+            int totalStages
+        ) {
+
             return completedStages > 0
+
                 && completedStages < totalStages;
         }
 
         public boolean hasFinishedGame() {
-            return completedStages >= 2;
+
+            return completedStages
+                >= Level.getStageCount();
         }
     }
 

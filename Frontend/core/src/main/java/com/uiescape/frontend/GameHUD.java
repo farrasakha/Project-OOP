@@ -15,6 +15,7 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 
+import com.uiescape.frontend.level.MapKeys;
 import com.uiescape.frontend.player.PlayerStats;
 import com.uiescape.frontend.player.WeaponType;
 
@@ -90,6 +91,9 @@ public class GameHUD {
     private boolean hasMap;
     private boolean hasTreasure;
 
+    // Level 3 map counter.
+    private int collectedMaps;
+
     private WeaponType activeWeapon =
         WeaponType.NONE;
 
@@ -134,10 +138,13 @@ public class GameHUD {
         // White texture for UI panels.
 
         Pixmap pixmap = new Pixmap(
-            1, 1, Pixmap.Format.RGBA8888
+            1,
+            1,
+            Pixmap.Format.RGBA8888
         );
 
         pixmap.setColor(Color.WHITE);
+
         pixmap.fill();
 
         whiteTexture = new Texture(pixmap);
@@ -248,6 +255,7 @@ public class GameHUD {
     ) {
 
         if (mapWidth <= 0f || mapHeight <= 0f) {
+
             return;
         }
 
@@ -270,8 +278,6 @@ public class GameHUD {
     // =========================
 
     public void setStats(PlayerStats stats) {
-
-        // Remove previous listeners.
 
         if (observedStats != null) {
 
@@ -315,6 +321,8 @@ public class GameHUD {
         hasMap = false;
         hasTreasure = false;
 
+        collectedMaps = 0;
+
         activeWeapon = WeaponType.NONE;
 
         achievementTimer = 0f;
@@ -324,7 +332,9 @@ public class GameHUD {
         stageText = "";
     }
 
-    // Observer: update display values.
+    // =========================
+    // OBSERVER DATA UPDATE
+    // =========================
 
     private void sync(PlayerStats stats) {
 
@@ -352,9 +362,10 @@ public class GameHUD {
 
         hasTreasure =
             stats.hasSecretCollectible();
-    }
 
-    // Observer: specific gameplay events.
+        collectedMaps =
+            stats.getCollectedMaps();
+    }
 
     private void onPlayerEvent(
         PlayerStats stats,
@@ -391,6 +402,7 @@ public class GameHUD {
     ) {
 
         if (observedStats == null) {
+
             return;
         }
 
@@ -424,14 +436,32 @@ public class GameHUD {
 
         renderStage(width, height);
 
-        renderInventory(width, height);
+        boolean levelThree =
+            stageNumber == 3;
 
-        renderWeapons(height, stageNumber);
+        // Different inventory for Level 3.
+
+        if (levelThree) {
+
+            renderMapCounter(
+                width,
+                height
+            );
+
+        } else {
+
+            renderInventory(
+                width,
+                height
+            );
+
+            renderWeapons(
+                height,
+                stageNumber
+            );
+        }
 
         float notificationY = 8f;
-
-        // Avoid displaying the same
-        // achievement message twice.
 
         boolean duplicateAchievement =
 
@@ -450,15 +480,24 @@ public class GameHUD {
             && !duplicateAchievement) {
 
             float panelHeight =
-                renderMessage(message, width);
+                renderMessage(
+                    message,
+                    width
+                );
 
             notificationY += panelHeight + 8f;
 
         } else if (achievementTimer <= 0f) {
 
+            String controls = levelThree
+
+                ? "WASD: Move   P / ESC: Pause"
+
+                : "WASD: Move   E: Interact   "
+                + "SPACE: Shoot   P / ESC: Pause";
+
             drawCentered(
-                "WASD: Move   E: Interact   "
-                    + "SPACE: Shoot   P / ESC: Pause",
+                controls,
                 0f,
                 width,
                 16f,
@@ -479,7 +518,7 @@ public class GameHUD {
     }
 
     // =========================
-    // HEALTH
+    // HEALTH HUD
     // =========================
 
     private void renderHealth(float height) {
@@ -492,11 +531,9 @@ public class GameHUD {
             38f
         );
 
-        for (
-            int i = 0;
-            i < PlayerStats.MAX_LIVES;
-            i++
-        ) {
+        for (int i = 0;
+             i < PlayerStats.MAX_LIVES;
+             i++) {
 
             batch.setColor(
                 i < lives
@@ -544,7 +581,55 @@ public class GameHUD {
     }
 
     // =========================
-    // COIN, KEY AND MAP
+    // LEVEL 3 MAP COUNTER
+    // =========================
+
+    private void renderMapCounter(
+        float width,
+        float height
+    ) {
+
+        float panelWidth = 125f;
+
+        float panelX =
+            width - panelWidth - 8f;
+
+        float panelY =
+            height - 46f;
+
+        drawRect(
+            PANEL_COLOR,
+            panelX,
+            panelY,
+            panelWidth,
+            38f
+        );
+
+        batch.draw(
+            mapIcon,
+            panelX + 7f,
+            panelY + 4f,
+            30f,
+            30f
+        );
+
+        drawText(
+            "Peta " + collectedMaps
+                + "/"
+                + MapKeys.REQUIRED_MAP_PICKUPS,
+
+            panelX + 43f,
+
+            panelY + 25f,
+
+            Color.GOLD,
+
+            0.95f
+        );
+    }
+
+    // =========================
+    // LEVEL 1 AND 2 INVENTORY
     // =========================
 
     private void renderInventory(
@@ -609,9 +694,10 @@ public class GameHUD {
             1f
         );
 
-        float nextY = height - 98f;
+        float nextY =
+            height - 98f;
 
-        // Map ownership.
+        // Map.
 
         if (hasMap) {
 
@@ -634,11 +720,12 @@ public class GameHUD {
             nextY -= 28f;
         }
 
-        // Collectible ownership.
+        // Secret collectible.
 
         if (hasTreasure) {
 
             if (!hasMap) {
+
                 nextY = height - 96f;
             }
 
@@ -670,9 +757,7 @@ public class GameHUD {
     ) {
 
         if (!bananaOwned
-
             && !acornOwned
-
             && stageNumber == 1) {
 
             return;
@@ -737,13 +822,13 @@ public class GameHUD {
         float y
     ) {
 
-        // Active weapon has a gold border.
-
         drawRect(
             active
                 ? ACTIVE_BORDER
                 : INACTIVE_BORDER,
+
             x, y,
+
             38f, 38f
         );
 
@@ -774,11 +859,13 @@ public class GameHUD {
 
             if (ratio > 1f) {
 
-                iconHeight = size / ratio;
+                iconHeight =
+                    size / ratio;
 
             } else {
 
-                iconWidth = size * ratio;
+                iconWidth =
+                    size * ratio;
             }
 
             batch.draw(
@@ -870,8 +957,6 @@ public class GameHUD {
         float x =
             (width - panelWidth) / 2f;
 
-        // Gold outer border.
-
         drawRect(
             ACTIVE_BORDER,
             x,
@@ -879,8 +964,6 @@ public class GameHUD {
             panelWidth,
             42f
         );
-
-        // Inner background.
 
         drawRect(
             PANEL_COLOR,
@@ -1009,7 +1092,9 @@ public class GameHUD {
         setStats(null);
 
         itemSheet.dispose();
+
         fruitSheet.dispose();
+
         treasureSheet.dispose();
 
         whiteTexture.dispose();
@@ -1020,6 +1105,7 @@ public class GameHUD {
         }
 
         font.dispose();
+
         batch.dispose();
     }
 }

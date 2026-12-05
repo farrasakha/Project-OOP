@@ -3,6 +3,8 @@ package com.uiescape.frontend.service;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Preferences;
 
+import com.uiescape.frontend.level.Level;
+
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 
@@ -27,7 +29,12 @@ public class LocalAccountService
     private final SecureRandom random =
         new SecureRandom();
 
-    private final HexFormat hex = HexFormat.of();
+    private final HexFormat hex =
+        HexFormat.of();
+
+    // =========================
+    // INITIALIZATION
+    // =========================
 
     public LocalAccountService() {
 
@@ -36,22 +43,33 @@ public class LocalAccountService
         );
     }
 
+    // =========================
+    // ACCOUNT VALIDATION
+    // =========================
+
     private String normalize(String username) {
 
         return username == null
+
             ? ""
-            : username.trim().toLowerCase(Locale.ROOT);
+
+            : username.trim()
+            .toLowerCase(Locale.ROOT);
     }
 
     private boolean validUsername(String username) {
 
-        return username.matches("[a-z0-9_]{3,24}");
+        return username.matches(
+            "[a-z0-9_]{3,24}"
+        );
     }
 
     private boolean validPassword(String password) {
 
         return password != null
+
             && password.length() >= 8
+
             && password.length() <= 64;
     }
 
@@ -67,12 +85,17 @@ public class LocalAccountService
         );
     }
 
+    // =========================
+    // PASSWORD HASHING
+    // =========================
+
     private byte[] hashPassword(
         String password,
         byte[] salt
     ) throws GeneralSecurityException {
 
-        char[] chars = password.toCharArray();
+        char[] chars =
+            password.toCharArray();
 
         PBEKeySpec spec = new PBEKeySpec(
             chars,
@@ -86,8 +109,13 @@ public class LocalAccountService
         try {
 
             return SecretKeyFactory
-                .getInstance("PBKDF2WithHmacSHA256")
+
+                .getInstance(
+                    "PBKDF2WithHmacSHA256"
+                )
+
                 .generateSecret(spec)
+
                 .getEncoded();
 
         } finally {
@@ -96,6 +124,10 @@ public class LocalAccountService
         }
     }
 
+    // =========================
+    // REGISTER
+    // =========================
+
     @Override
     public void register(
         String username,
@@ -103,7 +135,8 @@ public class LocalAccountService
         ServiceCallback<String> callback
     ) {
 
-        String account = normalize(username);
+        String account =
+            normalize(username);
 
         if (!validUsername(account)) {
 
@@ -137,13 +170,19 @@ public class LocalAccountService
 
         try {
 
-            byte[] salt = new byte[16];
+            byte[] salt =
+                new byte[16];
 
             random.nextBytes(salt);
 
-            byte[] hash = hashPassword(password, salt);
+            byte[] hash =
+                hashPassword(
+                    password,
+                    salt
+                );
 
-            String key = prefix(account);
+            String key =
+                prefix(account);
 
             preferences.putString(
                 key + "salt",
@@ -186,8 +225,15 @@ public class LocalAccountService
             return;
         }
 
-        callback.complete(account, null);
+        callback.complete(
+            account,
+            null
+        );
     }
+
+    // =========================
+    // LOGIN
+    // =========================
 
     @Override
     public void login(
@@ -196,10 +242,13 @@ public class LocalAccountService
         ServiceCallback<String> callback
     ) {
 
-        String account = normalize(username);
+        String account =
+            normalize(username);
 
         if (!validUsername(account)
+
             || !validPassword(password)
+
             || !accountExists(account)) {
 
             callback.complete(
@@ -214,18 +263,30 @@ public class LocalAccountService
 
         try {
 
-            String key = prefix(account);
+            String key =
+                prefix(account);
 
             byte[] salt = hex.parseHex(
-                preferences.getString(key + "salt", "")
+
+                preferences.getString(
+                    key + "salt",
+                    ""
+                )
             );
 
             byte[] savedHash = hex.parseHex(
-                preferences.getString(key + "hash", "")
+
+                preferences.getString(
+                    key + "hash",
+                    ""
+                )
             );
 
             byte[] enteredHash =
-                hashPassword(password, salt);
+                hashPassword(
+                    password,
+                    salt
+                );
 
             valid = MessageDigest.isEqual(
                 savedHash,
@@ -255,29 +316,53 @@ public class LocalAccountService
             return;
         }
 
-        callback.complete(account, null);
+        callback.complete(
+            account,
+            null
+        );
     }
 
-    private Progress readProgress(String username) {
+    // =========================
+    // READ PROGRESS
+    // =========================
 
-        String key = prefix(username);
+    private Progress readProgress(
+        String username
+    ) {
 
-        return new Progress(
+        String key =
+            prefix(username);
 
-            Math.max(
-                0,
-                preferences.getInteger(
-                    key + "completed",
-                    0
-                )
-            ),
+        int completed =
+            preferences.getInteger(
+                key + "completed",
+                0
+            );
 
+        completed = Math.max(
+            0,
+
+            Math.min(
+                Level.getStageCount(),
+                completed
+            )
+        );
+
+        boolean hiddenTreasure =
             preferences.getBoolean(
                 key + "hiddenTreasure",
                 false
-            )
+            );
+
+        return new Progress(
+            completed,
+            hiddenTreasure
         );
     }
+
+    // =========================
+    // LOAD PROGRESS
+    // =========================
 
     @Override
     public void load(
@@ -285,7 +370,8 @@ public class LocalAccountService
         ServiceCallback<Progress> callback
     ) {
 
-        String account = normalize(username);
+        String account =
+            normalize(username);
 
         if (!accountExists(account)) {
 
@@ -301,7 +387,8 @@ public class LocalAccountService
 
         try {
 
-            result = readProgress(account);
+            result =
+                readProgress(account);
 
         } catch (RuntimeException e) {
 
@@ -313,8 +400,15 @@ public class LocalAccountService
             return;
         }
 
-        callback.complete(result, null);
+        callback.complete(
+            result,
+            null
+        );
     }
+
+    // =========================
+    // SAVE PROGRESS
+    // =========================
 
     @Override
     public void save(
@@ -323,11 +417,17 @@ public class LocalAccountService
         ServiceCallback<Progress> callback
     ) {
 
-        String account = normalize(username);
+        String account =
+            normalize(username);
 
         if (!accountExists(account)
+
             || requested == null
-            || requested.completedStages() < 0) {
+
+            || requested.completedStages() < 0
+
+            || requested.completedStages()
+            > Level.getStageCount()) {
 
             callback.complete(
                 null,
@@ -344,7 +444,10 @@ public class LocalAccountService
             Progress previous =
                 readProgress(account);
 
+            // Prevent skipping unfinished stages.
+
             if (requested.completedStages()
+
                 > previous.completedStages() + 1) {
 
                 callback.complete(
@@ -355,6 +458,8 @@ public class LocalAccountService
                 return;
             }
 
+            // Progress cannot decrease.
+
             int completed = Math.max(
                 previous.completedStages(),
                 requested.completedStages()
@@ -362,9 +467,11 @@ public class LocalAccountService
 
             boolean hiddenTreasure =
                 previous.hiddenTreasure()
+
                     || requested.hiddenTreasure();
 
-            String key = prefix(account);
+            String key =
+                prefix(account);
 
             preferences.putInteger(
                 key + "completed",
@@ -385,7 +492,11 @@ public class LocalAccountService
 
         } catch (RuntimeException e) {
 
-            Gdx.app.error(TAG, "Save failed", e);
+            Gdx.app.error(
+                TAG,
+                "Save failed",
+                e
+            );
 
             callback.complete(
                 null,
@@ -395,6 +506,9 @@ public class LocalAccountService
             return;
         }
 
-        callback.complete(result, null);
+        callback.complete(
+            result,
+            null
+        );
     }
 }

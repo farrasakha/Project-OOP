@@ -43,11 +43,9 @@ public class GameSession {
     // =========================
 
     private final SpriteBatch batch;
-
     private final AudioManager audio;
 
     private final Texture fruitSheet;
-
     private final TextureRegion bananaImage;
 
     private final Animation<TextureRegion> peelAnimation;
@@ -59,10 +57,10 @@ public class GameSession {
     private Level level;
 
     private Player player;
-
     private PlayerStats stats;
 
-    private final Array<Enemy> enemies = new Array<>();
+    private final Array<Enemy> enemies =
+        new Array<>();
 
     private Monkey monkey;
 
@@ -72,12 +70,12 @@ public class GameSession {
 
     private InputHandler inputHandler;
 
-    private boolean[] previousStunStates = new boolean[0];
+    private boolean[] previousStunStates =
+        new boolean[0];
 
     private boolean interactRequested;
 
     private float shootCooldown;
-
     private float animationTime;
 
     // =========================
@@ -136,9 +134,8 @@ public class GameSession {
 
         level = new Level(stageIndex);
 
-        Rectangle spawn = level.getPlayerSpawn();
-
-        // Initialize player.
+        Rectangle spawn =
+            level.getPlayerSpawn();
 
         player = new Player(
             spawn.x,
@@ -154,15 +151,21 @@ public class GameSession {
             level.getCollisions()
         );
 
-        // Initialize player stats.
+        // Level 3 always starts with full health.
 
         stats = new PlayerStats(
-            startingLives
+
+            level.isLevelThree()
+                ? PlayerStats.MAX_LIVES
+                : startingLives
         );
 
-        // Level 2 starts with Banana Weapon.
+        // Banana is not available in Level 3.
 
-        if (carryBananaWeapon || stageIndex == 1) {
+        if (!level.isLevelThree()
+
+            && (carryBananaWeapon
+            || level.isLevelTwo())) {
 
             stats.unlockBananaWeapon();
         }
@@ -177,7 +180,8 @@ public class GameSession {
 
         createEnemies();
 
-        previousStunStates = new boolean[enemies.size];
+        previousStunStates =
+            new boolean[enemies.size];
 
         // Object Pool Pattern.
 
@@ -223,8 +227,6 @@ public class GameSession {
 
     private void registerEnemyCreators() {
 
-        // Register Lizard creator.
-
         level.registerEnemyCreator(
             EnemyType.LIZARD,
 
@@ -232,11 +234,10 @@ public class GameSession {
                 spawn.x(),
                 spawn.y(),
                 spawn.minX(),
-                spawn.maxX()
+                spawn.maxX(),
+                spawn.startDirection()
             )
         );
-
-        // Register Squirrel creator.
 
         level.registerEnemyCreator(
             EnemyType.SQUIRREL,
@@ -262,7 +263,8 @@ public class GameSession {
                 continue;
             }
 
-            Enemy enemy = level.createEnemy(spawn);
+            Enemy enemy =
+                level.createEnemy(spawn);
 
             enemies.add(enemy);
 
@@ -293,7 +295,7 @@ public class GameSession {
 
         animationTime += delta;
 
-        // Update player damage immunity.
+        // Update damage immunity.
 
         stats.update(delta);
 
@@ -301,11 +303,14 @@ public class GameSession {
 
         inputHandler.handleMovement(delta);
 
-        // Interaction Command.
+        // Manual interaction is disabled in Level 3.
 
         interactRequested = false;
 
-        inputHandler.handleInteraction(delta);
+        if (!level.isLevelThree()) {
+
+            inputHandler.handleInteraction(delta);
+        }
 
         // Interaction Mediator.
 
@@ -315,16 +320,19 @@ public class GameSession {
             delta
         );
 
-        // Update shooting cooldown.
+        // Update weapon cooldown.
 
         shootCooldown = Math.max(
             0f,
             shootCooldown - delta
         );
 
-        // Switch weapon and shoot.
+        // No Q or SPACE in Level 3.
 
-        inputHandler.handleCombat(delta);
+        if (!level.isLevelThree()) {
+
+            inputHandler.handleCombat(delta);
+        }
 
         // =========================
         // ENEMY MOVEMENT STRATEGY
@@ -347,26 +355,28 @@ public class GameSession {
         // PROJECTILE SYSTEM
         // =========================
 
-        projectiles.update(
-            delta,
-            player,
-            stats,
-            enemies,
-            level
-        );
+        if (!level.isLevelThree()) {
 
-        // Play sound when enemy becomes stunned.
+            projectiles.update(
+                delta,
+                player,
+                stats,
+                enemies,
+                level
+            );
 
-        for (int i = 0; i < enemies.size; i++) {
+            // Play sound when enemy becomes stunned.
 
-            if (!previousStunStates[i]
-                && enemies.get(i).isStunned()) {
+            for (int i = 0; i < enemies.size; i++) {
 
-                audio.playSfx("stun");
+                if (!previousStunStates[i]
+
+                    && enemies.get(i).isStunned()) {
+
+                    audio.playSfx("stun");
+                }
             }
         }
-
-        // Stop gameplay if player dies.
 
         if (stats.isDead()) {
 
@@ -392,9 +402,7 @@ public class GameSession {
             }
         }
 
-        // =========================
-        // LEVEL COMPLETION
-        // =========================
+        // Check finish after processing damage.
 
         return checkFinish();
     }
@@ -427,7 +435,7 @@ public class GameSession {
 
     private void shootActiveWeapon() {
 
-        if (!hasStage()) {
+        if (!hasStage() || level.isLevelThree()) {
 
             return;
         }
@@ -454,9 +462,15 @@ public class GameSession {
     ) {
 
         if (!hasStage()
+
+            || level.isLevelThree()
+
             || stats.isDead()
+
             || stats.isStageCompleted()
+
             || shootCooldown > 0f
+
             || type == null) {
 
             return false;
@@ -478,8 +492,6 @@ public class GameSession {
             return false;
         }
 
-        // Calculate projectile spawn position.
-
         float x =
             player.getShootX()
                 + (10f - type.getWidth()) / 2f;
@@ -488,7 +500,7 @@ public class GameSession {
             player.getShootY()
                 + (10f - type.getHeight()) / 2f;
 
-        // Shoot projectile using Object Pool.
+        // Shoot using Object Pool.
 
         boolean fired = projectiles.shoot(
             type,
@@ -501,14 +513,10 @@ public class GameSession {
 
         if (fired) {
 
-            // Set weapon cooldown.
-
             shootCooldown =
                 type == ProjectileType.BANANA
                     ? BANANA_COOLDOWN
                     : ACORN_COOLDOWN;
-
-            // Play weapon sound.
 
             audio.playSfx(
                 type == ProjectileType.BANANA
@@ -531,7 +539,7 @@ public class GameSession {
             return;
         }
 
-        // Render map background.
+        // Map background.
 
         level.renderBackground();
 
@@ -541,18 +549,18 @@ public class GameSession {
 
         batch.begin();
 
-        // Render map items.
+        // Coins, keys, chests and map pickups.
 
         level.renderItems(batch);
 
-        // Render chest rewards.
+        // Chest reward drops.
 
         mediator.renderDrops(
             batch,
             bananaImage
         );
 
-        // Render all enemies using polymorphism.
+        // Render enemies using polymorphism.
 
         for (Enemy enemy : enemies) {
 
@@ -563,20 +571,25 @@ public class GameSession {
 
         boolean visible =
             !stats.isInvulnerable()
-                || ((int) (animationTime * 12f)) % 2 == 0;
+
+                || ((int) (animationTime * 12f))
+                % 2 == 0;
 
         if (visible) {
 
             player.render(batch);
         }
 
-        // Render projectiles.
+        // No projectiles in Level 3.
 
-        projectiles.render(batch);
+        if (!level.isLevelThree()) {
+
+            projectiles.render(batch);
+        }
 
         batch.end();
 
-        // Render objects in front of player.
+        // Foreground objects.
 
         level.renderForeground();
     }
@@ -667,18 +680,12 @@ public class GameSession {
 
     public void clearStage() {
 
-        // Remove audio observer.
-
         if (stats != null) {
 
             stats.removeEventListener(audio);
         }
 
-        // Release input handler.
-
         inputHandler = null;
-
-        // Release projectiles.
 
         if (projectiles != null) {
 
@@ -686,8 +693,6 @@ public class GameSession {
 
             projectiles = null;
         }
-
-        // Release enemy resources.
 
         for (Enemy enemy : enemies) {
 
@@ -698,8 +703,6 @@ public class GameSession {
 
         monkey = null;
 
-        // Release player resources.
-
         if (player != null) {
 
             player.dispose();
@@ -707,16 +710,12 @@ public class GameSession {
             player = null;
         }
 
-        // Release level resources.
-
         if (level != null) {
 
             level.dispose();
 
             level = null;
         }
-
-        // Reset gameplay components.
 
         mediator = null;
 
