@@ -15,6 +15,8 @@ public class PlayerStatsTest {
         testWeapon();
         testMapExchange();
         testDeath();
+        testNextStage();
+        testDeadPlayerCannotAdvance();
 
         System.out.println(
             "\nAll tests passed: " + passed
@@ -182,5 +184,59 @@ public class PlayerStatsTest {
 
         check(!stats.addLife(),
             "Dead player cannot restore life");
+    }
+
+    private static void testNextStage() {
+        PlayerStats currentStats = new PlayerStats(3);
+        currentStats.takeDamage(1);
+
+        currentStats.addCoin();
+        currentStats.addCoin();
+        currentStats.addCoin();
+
+        currentStats.addKey();
+        currentStats.unlockBananaWeapon();
+        currentStats.exchangeMap(1);
+
+        PlayerStats nextStats = currentStats.createNextStageStats();
+
+        check(nextStats != currentStats,
+            "Next stage uses a new PlayerStats object");
+
+        check(nextStats.getLives() == 2,
+            "Lives preserved between stages");
+
+        check(nextStats.getCoins() == 0,
+            "Coins reset in next stage");
+
+        check(nextStats.getKeys() == 0,
+            "Keys reset in next stage");
+
+        check(!nextStats.hasBananaWeapon(),
+            "Weapon reset in next stage");
+
+        check(!nextStats.hasMap(),
+            "Map reset in next stage");
+
+        check(!nextStats.isInvulnerable(),
+            "Invulnerability reset in next stage");
+
+        check(currentStats.getCoins() == 2
+                && currentStats.hasBananaWeapon(),
+            "Previous stage stats remain unchanged");
+    }
+
+    private static void testDeadPlayerCannotAdvance() {
+        PlayerStats stats = new PlayerStats(3);
+        stats.takeDamage(3);
+        boolean rejected = false;
+
+        try {
+            stats.createNextStageStats();
+        } catch (IllegalStateException exception) {
+            rejected = true;
+        }
+
+        check(rejected, "Dead player cannot advance to next stage");
     }
 }

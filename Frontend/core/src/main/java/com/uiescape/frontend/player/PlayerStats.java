@@ -138,6 +138,13 @@
             return invulnerabilityTime > 0f;
         }
 
+        public PlayerStats createNextStageStats() {
+            if (isDead()) {
+                throw new IllegalStateException("Dead Player cannot advance to the next stage");
+            }
+            return new PlayerStats(lives);
+        }
+
         public boolean canAttack() {
             return lives > 0 && bananaWeapon;
         }

@@ -61,20 +61,13 @@ public class  Main extends ApplicationAdapter {
         gameManager.showMenu();
     }
 
-    private void startStage(
-        int newStageIndex,
-        int startingLives
-    ) {
-
+    private void startStage(int newStageIndex, PlayerStats startingStats) {
         disposeStage();
-
         if (!Level.isReady(newStageIndex)) {
-
             Gdx.app.error(
                 "Main",
                 "Stage tidak tersedia: " + newStageIndex
             );
-
             gameManager.showVictory();
             return;
         }
@@ -101,8 +94,7 @@ public class  Main extends ApplicationAdapter {
         );
 
         // PLAYER DATA
-
-        stats = new PlayerStats(startingLives);
+        stats = startingStats;
 
         Rectangle monkeySpawn = level.getMonkeySpawn();
         monkey = new Monkey(monkeySpawn.x, monkeySpawn.y,
@@ -125,59 +117,41 @@ public class  Main extends ApplicationAdapter {
     }
 
     private void handleGameFlow() {
-
-        GameManager.Action action =
-            gameManager.handleInput();
+        GameManager.Action action = gameManager.handleInput();
 
         switch (action) {
 
             case START:
-
                 startStage(
                     0,
-                    PlayerStats.MAX_LIVES
+                    new PlayerStats(PlayerStats.MAX_LIVES)
                 );
-
                 break;
 
             case RESTART:
-
                 startStage(
                     stageIndex,
-                    PlayerStats.MAX_LIVES
+                    new PlayerStats(PlayerStats.MAX_LIVES)
                 );
-
                 break;
 
             case NEXT:
-
                 int nextIndex = stageIndex + 1;
-
                 if (Level.isReady(nextIndex)) {
-
-                    int remainingLives =
-                        stats.getLives();
-
+                    PlayerStats nextStats = stats.createNextStageStats();
                     startStage(
                         nextIndex,
-                        remainingLives
+                        nextStats
                     );
-
                 } else {
-
                     disposeStage();
-
                     gameManager.showVictory();
                 }
-
                 break;
 
             case MENU:
-
                 disposeStage();
-
                 gameManager.showMenu();
-
                 break;
 
             default:
