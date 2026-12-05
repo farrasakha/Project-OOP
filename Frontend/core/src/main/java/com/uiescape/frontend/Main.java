@@ -41,7 +41,6 @@ public class  Main extends ApplicationAdapter {
     private int stageIndex;
 
     private float shootCooldown;
-    private float animationTime;
 
     @Override
     public void create() {
@@ -123,7 +122,6 @@ public class  Main extends ApplicationAdapter {
         );
 
         shootCooldown = 0f;
-        animationTime = 0f;
     }
 
     private void handleGameFlow() {
