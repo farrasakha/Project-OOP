@@ -188,20 +188,15 @@ public class Main extends ApplicationAdapter {
     }
 
     private void updatePlaying(float delta) {
-
         if (level == null) {
             return;
         }
 
-        animationTime += delta;
-
         // UPDATE PLAYER
-
         stats.update(delta);
         player.update(delta);
 
         // ITEM DAN INTERAKSI
-
         mediator.update(
             player.getBounds(),
             Gdx.input.isKeyJustPressed(Input.Keys.E),
@@ -209,15 +204,11 @@ public class Main extends ApplicationAdapter {
         );
 
         // PLAYER SHOOT
+        shootCooldown = Math.max(
+            0f, shootCooldown - delta
+        );
 
-        shootCooldown -= delta;
-
-        if (stats.hasBananaWeapon()
-            && shootCooldown <= 0f
-            && Gdx.input.isKeyJustPressed(
-            Input.Keys.SPACE
-        )) {
-
+        if (shootCooldown <= 0f && player.isAttackRequested(stats)) {
             projectiles.shoot(
                 false,
                 player.getShootX(),
@@ -225,16 +216,13 @@ public class Main extends ApplicationAdapter {
                 player.getFacingX(),
                 player.getFacingY()
             );
-
             shootCooldown = 0.25f;
         }
 
         // MONKEY MOVEMENT
-
         monkey.update(delta);
 
         // PROJECTILE COLLISION DAN DAMAGE
-
         projectiles.update(
             delta,
             player,
@@ -243,38 +231,32 @@ public class Main extends ApplicationAdapter {
             level
         );
 
-        // GAME OVER CHECK
+        // UPDATE PLAYER DAMAGE EFFECT
+        player.updateDamageEffect(delta, stats);
 
+        // GAME OVER CHECK
         if (!gameManager.isPlaying()) {
             return;
         }
 
         // MONKEY SHOOT
-
         monkey.tryShoot(
             player,
             projectiles
         );
 
         // CEK FINISH
-
-        if (mediator.checkFinish(
-            player.getBounds(),
-            monkey.isStunned()
-        )) {
-
+        if (mediator.checkFinish(player.getBounds(), monkey.isStunned())) {
             gameManager.completeLevel();
         }
     }
 
     private void renderStage() {
-
         if (level == null) {
             return;
         }
 
         // MAP BACKGROUND
-
         level.renderBackground();
 
         batch.setProjectionMatrix(
@@ -284,38 +266,24 @@ public class Main extends ApplicationAdapter {
         batch.begin();
 
         // ITEMS
-
         level.renderItems(batch);
-
         mediator.renderDrops(batch, bananaImage);
 
         // MONKEY
-
         monkey.render(batch);
 
-        // PLAYER INVULNERABILITY BLINK
-
-        boolean visible =
-            !stats.isInvulnerable()
-                || ((int) (animationTime * 12f)) % 2 == 0;
-
-        if (visible) {
-
-            player.render(batch);
-        }
+        // PLAYER
+        player.render(batch);
 
         // PROJECTILES
-
         projectiles.render(batch);
 
         batch.end();
 
         // MAP FOREGROUND
-
         level.renderForeground();
 
         // HUD
-
         hud.renderPlaying(
             stageIndex + 1,
             mediator.getMessage(
@@ -452,7 +420,4 @@ public class Main extends ApplicationAdapter {
         @Override public boolean hasMap() { return stats.hasMap(); }
         @Override public boolean exchangeMap(int cost) { return stats.exchangeMap(cost); }
     }
-
-    player.updateDamageEffect(delta, stats);
-    stats.update(delta);
 }
