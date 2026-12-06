@@ -14,22 +14,55 @@ import java.util.concurrent.TimeUnit;
 
 public class ApiClient {
 
-    public static final String BASE_URL =
-        "http://localhost:8080";
+    // Replace this with your actual Railway URL
+    // after the backend is ready for online use.
+    private static final String DEFAULT_BASE_URL =
+        "https://project-oop-production.up.railway.app";
 
-    private static final int HEALTH_TIMEOUT = 3;
-    private static final int REQUEST_TIMEOUT = 8;
+    public static final String BASE_URL =
+        resolveBaseUrl();
+
+    private static final int HEALTH_TIMEOUT = 60;
+
+    private static final int REQUEST_TIMEOUT = 20;
 
     private final HttpClient client =
         HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(3))
+            .connectTimeout(Duration.ofSeconds(10))
             .build();
 
     private volatile boolean closed;
 
+    // =========================
+    // SERVER CONFIGURATION
+    // =========================
+
+    private static String resolveBaseUrl() {
+
+        String url =
+            System.getProperty("uiescape.api.url");
+
+        if (url == null || url.isBlank()) {
+
+            url = System.getenv("UI_ESCAPE_API_URL");
+        }
+
+        if (url == null || url.isBlank()) {
+
+            url = DEFAULT_BASE_URL;
+        }
+
+        return url.trim().replaceAll("/+$", "");
+    }
+
+    // =========================
+    // HEALTH CHECK
+    // =========================
+
     public void health(
         ServiceCallback<JsonValue> callback
     ) {
+
         send(
             "/api/health",
             null,
@@ -38,10 +71,15 @@ public class ApiClient {
         );
     }
 
+    // =========================
+    // GET REQUEST
+    // =========================
+
     public void get(
         String path,
         ServiceCallback<JsonValue> callback
     ) {
+
         send(
             path,
             null,
@@ -50,11 +88,16 @@ public class ApiClient {
         );
     }
 
+    // =========================
+    // POST REQUEST
+    // =========================
+
     public void post(
         String path,
         JsonValue body,
         ServiceCallback<JsonValue> callback
     ) {
+
         send(
             path,
             body,
@@ -62,6 +105,10 @@ public class ApiClient {
             callback
         );
     }
+
+    // =========================
+    // HTTP REQUEST
+    // =========================
 
     private void send(
         String path,
@@ -71,19 +118,32 @@ public class ApiClient {
     ) {
 
         if (closed) {
+
             return;
         }
 
         try {
+
             HttpRequest.Builder builder =
                 HttpRequest.newBuilder()
+
                     .uri(URI.create(BASE_URL + path))
-                    .timeout(Duration.ofSeconds(timeout))
-                    .header("Accept", "application/json");
+
+                    .timeout(
+                        Duration.ofSeconds(timeout)
+                    )
+
+                    .header(
+                        "Accept",
+                        "application/json"
+                    );
 
             if (body == null) {
+
                 builder.GET();
+
             } else {
+
                 builder.header(
                     "Content-Type",
                     "application/json"
@@ -91,37 +151,53 @@ public class ApiClient {
 
                 builder.POST(
                     HttpRequest.BodyPublishers.ofString(
-                        body.toJson(JsonWriter.OutputType.json)
+                        body.toJson(
+                            JsonWriter.OutputType.json
+                        )
                     )
                 );
             }
 
             client.sendAsync(
                     builder.build(),
+
                     HttpResponse.BodyHandlers.ofString()
                 )
-                .orTimeout(timeout, TimeUnit.SECONDS)
+
+                .orTimeout(
+                    timeout,
+                    TimeUnit.SECONDS
+                )
+
                 .whenComplete((response, failure) -> {
 
                     if (closed) {
+
                         return;
                     }
 
                     Gdx.app.postRunnable(() -> {
 
                         if (closed) {
+
                             return;
                         }
 
                         if (failure != null) {
+
                             callback.complete(
                                 null,
+
                                 "Server tidak dapat dihubungi."
                             );
+
                             return;
                         }
 
-                        handleResponse(response, callback);
+                        handleResponse(
+                            response,
+                            callback
+                        );
                     });
                 });
 
@@ -129,10 +205,15 @@ public class ApiClient {
 
             callback.complete(
                 null,
+
                 "Gagal membuat request ke server."
             );
         }
     }
+
+    // =========================
+    // RESPONSE HANDLER
+    // =========================
 
     private void handleResponse(
         HttpResponse<String> response,
@@ -140,6 +221,7 @@ public class ApiClient {
     ) {
 
         JsonValue result = null;
+
         String error = null;
 
         int status = response.statusCode();
@@ -147,7 +229,9 @@ public class ApiClient {
         try {
 
             JsonValue json =
-                new JsonReader().parse(response.body());
+                new JsonReader().parse(
+                    response.body()
+                );
 
             if (status >= 200 && status < 300) {
 
@@ -163,14 +247,24 @@ public class ApiClient {
 
         } catch (RuntimeException exception) {
 
-            error = "Respons server tidak valid (HTTP "
-                + status + ").";
+            error =
+                "Respons server tidak valid (HTTP "
+                    + status
+                    + ").";
         }
 
-        callback.complete(result, error);
+        callback.complete(
+            result,
+            error
+        );
     }
 
+    // =========================
+    // CLEANUP
+    // =========================
+
     public void close() {
+
         closed = true;
     }
 }
