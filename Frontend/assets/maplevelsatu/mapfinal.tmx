@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="20" height="15" tilewidth="16" tileheight="16" infinite="0" nextlayerid="19" nextobjectid="1">
+<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="20" height="15" tilewidth="16" tileheight="16" infinite="0" nextlayerid="23" nextobjectid="25">
  <tileset firstgid="1" source="forest.tsx"/>
  <tileset firstgid="209" source="forest_terrain.tsx"/>
  <tileset firstgid="465" source="rumah.tsx"/>
@@ -347,4 +347,71 @@
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 </data>
  </layer>
+ <objectgroup id="20" name="collision">
+  <object id="1" x="2.40817" y="184.827">
+   <polygon points="0,0 35.2194,-6.32143 37.6276,13.5459 64.7194,16.8572 67.4286,31.6072 76.7603,34.0153 78.2654,49.9694 2.70919,50.8725"/>
+  </object>
+  <object id="2" x="0.903062" y="130.342">
+   <polygon points="0,0 7.2245,-16.2551 23.7806,-15.051 29.199,-1.5051 42.7449,7.82654 58.097,24.3827 51.1735,45.4541 43.347,42.4439 35.2194,25.5868 25.5868,27.6939 18.9643,42.7449 8.42858,40.3368 -1.80612,22.8776"/>
+  </object>
+  <object id="3" x="2.10714" y="62.0103">
+   <polygon points="0,0 14.449,-24.6837 24.3827,0.301021 32.5102,0.301021 55.9898,-24.9847 70.1378,-61.7092 0.903062,-59 -0.602041,-3.61225"/>
+  </object>
+  <object id="4" x="98.1327" y="17.4592">
+   <polygon points="0,0 3.31123,12.0408 10.8367,8.12756 8.7296,2.70919"/>
+  </object>
+  <object id="5" x="115.592" y="10.2347">
+   <polygon points="0,0 1.20408,18.9643 24.6837,18.6633 24.0817,1.80612 10.8367,-8.7296"/>
+  </object>
+  <object id="6" x="145.995" y="-0.301021">
+   <polygon points="0,0 26.4898,29.5 47.8623,15.9541 65.3215,28.2959 63.2143,-2.40817"/>
+  </object>
+  <object id="7" x="237.806" y="1.5051">
+   <polygon points="0,0 0.301021,18.6633 15.9541,19.8674 14.148,28.2959 9.03062,19.5663 25.8878,34.3164 36.1225,48.1633 76.4592,81.2756 75.8572,0.301021"/>
+  </object>
+  <object id="8" x="279.347" y="84.2858">
+   <polygon points="0,0 9.63266,30.1021 -2.70919,40.9388 5.11735,54.7858 11.7398,56.2909 34.9184,35.2194 30.7041,14.148 17.1582,-1.20408 -3.91327,3.91327"/>
+  </object>
+  <object id="9" x="260.383" y="236.301">
+   <polygon points="0,0 34.9184,-31.9082 25.5868,-37.0255 40.0357,-73.449 57.1939,-53.2807 57.1939,-0.903062"/>
+  </object>
+  <object id="10" x="284.163" y="206.199">
+   <polygon points="0,0 -9.93368,-22.5765 20.7704,-45.4541 33.7143,-5.71939"/>
+  </object>
+  <object id="11" x="186.934" y="235.398">
+   <polygon points="0,0 -6.92347,-19.8674 18.6633,-43.648 50.2704,-15.051 43.648,1.20408"/>
+  </object>
+  <object id="12" x="107.163" y="239.01">
+   <polygon points="0,0 -9.03062,-27.9949 16.5561,-26.7908 12.3418,0.301021"/>
+  </object>
+  <object id="13" x="69.5358" y="179.709">
+   <polygon points="0,0 -0.301021,8.42858 23.1786,7.52552"/>
+  </object>
+  <object id="14" x="37.3266" y="180.913">
+   <polygon points="0,0 2.10714,11.1378 6.62245,2.70919 4.51531,-2.70919"/>
+  </object>
+  <object id="15" x="262.791" y="163.153">
+   <polygon points="0,0 -2.40817,7.52552 18.3623,10.5357 18.6633,6.02041"/>
+  </object>
+  <object id="16" x="242.322" y="183.021">
+   <polygon points="0,0 3.31123,8.7296 13.5459,5.41837 12.0408,-1.20408"/>
+  </object>
+  <object id="17" x="244.73" y="19.5663">
+   <polygon points="0,0 4.21429,9.33164 9.93368,0.301021"/>
+  </object>
+  <object id="18" x="136.362" y="201.985">
+   <polygon points="0,0 -1.20408,21.6735 7.82654,19.2653 7.52552,-0.903062"/>
+  </object>
+  <object id="19" x="179.408" y="199.577">
+   <polygon points="0,0 -3.31123,22.2755 7.82654,20.4694 3.31123,0"/>
+  </object>
+ </objectgroup>
+ <objectgroup id="21" name="item">
+  <object id="20" name="item1" x="110.776" y="96.3266"/>
+  <object id="21" name="item3" x="208.607" y="96.9286"/>
+  <object id="22" name="item2" x="159.541" y="144.791"/>
+ </objectgroup>
+ <objectgroup id="22" name="Gameplay">
+  <object id="23" name="PlayerSpawn" x="154.333" y="213.667" width="12" height="20"/>
+ </objectgroup>
 </map>
