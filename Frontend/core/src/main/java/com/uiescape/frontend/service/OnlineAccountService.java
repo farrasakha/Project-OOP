@@ -1,3 +1,4 @@
+
 package com.uiescape.frontend.service;
 
 import com.badlogic.gdx.Gdx;
@@ -23,6 +24,8 @@ public class OnlineAccountService
     private int serverHighest;
 
     private boolean syncing;
+
+    private boolean reauthRequired;
 
     private String syncError = "";
 
@@ -85,6 +88,8 @@ public class OnlineAccountService
         ServiceCallback<String> callback
     ) {
 
+        reset();
+
         authenticate(
             "/api/login",
             username,
@@ -128,7 +133,9 @@ public class OnlineAccountService
                         json.getString("userId")
                     );
 
-                    account = json.getString("username");
+                    account = json.getString(
+                        "username"
+                    );
 
                     int highest = json.getInt(
                         "highestLevel"
@@ -144,16 +151,36 @@ public class OnlineAccountService
 
                     if (login) {
 
+                        String token = json.getString(
+                            "token",
+                            ""
+                        );
+
+                        if (token.isBlank()) {
+
+                            callback.complete(
+                                null,
+                                "Backend belum memberikan session token."
+                            );
+
+                            return;
+                        }
+
                         session = new AccountSession(
                             userId,
                             account,
-                            true
+                            true,
+                            token
                         );
 
                         serverHighest = highest;
 
                         cachedProgress =
                             new Progress(highest, false);
+
+                        reauthRequired = false;
+
+                        syncError = "";
                     }
 
                 } catch (RuntimeException exception) {
@@ -193,7 +220,10 @@ public class OnlineAccountService
 
         completed = Math.max(
             0,
-            Math.min(Level.getStageCount(), completed)
+            Math.min(
+                Level.getStageCount(),
+                completed
+            )
         );
 
         boolean treasure = preferences.getBoolean(
@@ -230,6 +260,7 @@ public class OnlineAccountService
     ) {
 
         return new Progress(
+
             Math.max(
                 first.completedStages(),
                 second.completedStages()
@@ -266,10 +297,21 @@ public class OnlineAccountService
             return;
         }
 
+        if (reauthRequired) {
+
+            callback.complete(
+                null,
+                ApiClient.SESSION_ERROR
+            );
+
+            return;
+        }
+
         int requestGeneration = generation;
 
         api.get(
             "/api/progress/" + session.userId(),
+            session.token(),
 
             (json, error) -> {
 
@@ -277,9 +319,37 @@ public class OnlineAccountService
                     return;
                 }
 
+                // Authentication failure must not
+                // be treated as an ordinary network error.
+
+                if (ApiClient.SESSION_ERROR.equals(error)) {
+
+                    reset();
+
+                    callback.complete(
+                        null,
+                        "Sesi tidak valid. Silakan login kembali."
+                    );
+
+                    return;
+                }
+
                 try {
 
                     if (error == null) {
+
+                        UUID responseUserId =
+                            UUID.fromString(
+                                json.getString("userId")
+                            );
+
+                        if (!session.userId()
+                            .equals(responseUserId)) {
+
+                            throw new IllegalArgumentException(
+                                "Invalid account"
+                            );
+                        }
 
                         int highest = json.getInt(
                             "highestLevel"
@@ -298,17 +368,21 @@ public class OnlineAccountService
                             highest
                         );
 
-                    } else {
+                        syncError = "";
 
-                        // Use progress returned by login
-                        // when the progress GET fails.
+                    } else {
 
                         syncError =
                             "Server terputus. Menggunakan cadangan.";
                     }
 
                     cachedProgress = merge(
-                        new Progress(serverHighest, false),
+
+                        new Progress(
+                            serverHighest,
+                            false
+                        ),
+
                         readBackup()
                     );
 
@@ -318,7 +392,7 @@ public class OnlineAccountService
 
                     callback.complete(
                         null,
-                        "Gagal membaca cadangan progress."
+                        "Gagal membaca progress akun."
                     );
 
                     return;
@@ -328,6 +402,17 @@ public class OnlineAccountService
                     cachedProgress,
                     null
                 );
+
+                // Retry pending progress after
+                // a successful authenticated login.
+
+                if (requestGeneration == generation
+                    && error == null
+                    && cachedProgress.completedStages()
+                    > serverHighest) {
+
+                    syncProgress();
+                }
             }
         );
     }
@@ -367,7 +452,7 @@ public class OnlineAccountService
 
         try {
 
-            // Persist locally before sending HTTP.
+            // Save locally before HTTP request.
 
             writeBackup(updated);
 
@@ -383,13 +468,21 @@ public class OnlineAccountService
             return;
         }
 
-        // Achievement-only changes stay local.
-        // POST only for new stage completion.
+        if (reauthRequired) {
 
-        if (updated.completedStages() > previousCompleted) {
+            syncError =
+                "Progress lokal aman. Logout dan login kembali.";
+
+        } else if (
+            updated.completedStages()
+                > previousCompleted
+        ) {
 
             syncProgress();
         }
+
+        // Local save success allows the game
+        // to continue without waiting for HTTP.
 
         callback.complete(
             cachedProgress,
@@ -403,15 +496,27 @@ public class OnlineAccountService
 
     public void syncProgress() {
 
-        if (session == null
-            || syncing
-            || cachedProgress.completedStages()
+        if (session == null || syncing) {
+
+            return;
+        }
+
+        if (reauthRequired) {
+
+            syncError =
+                "Progress lokal aman. Logout dan login kembali.";
+
+            return;
+        }
+
+        if (cachedProgress.completedStages()
             <= serverHighest) {
 
             return;
         }
 
         syncing = true;
+
         syncError = "";
 
         int requestGeneration = generation;
@@ -424,7 +529,9 @@ public class OnlineAccountService
 
         body.addChild(
             "userId",
-            new JsonValue(session.userId().toString())
+            new JsonValue(
+                session.userId().toString()
+            )
         );
 
         body.addChild(
@@ -435,6 +542,7 @@ public class OnlineAccountService
         api.post(
             "/api/progress",
             body,
+            session.token(),
 
             (json, error) -> {
 
@@ -443,6 +551,16 @@ public class OnlineAccountService
                 }
 
                 syncing = false;
+
+                if (ApiClient.SESSION_ERROR.equals(error)) {
+
+                    reauthRequired = true;
+
+                    syncError =
+                        "Progress lokal aman. Logout dan login kembali.";
+
+                    return;
+                }
 
                 if (error != null) {
 
@@ -466,17 +584,20 @@ public class OnlineAccountService
                         );
                     }
 
+                    Progress confirmedProgress = merge(
+                        cachedProgress,
+                        new Progress(highest, false)
+                    );
+
+                    writeBackup(confirmedProgress);
+
                     serverHighest = Math.max(
                         serverHighest,
                         highest
                     );
 
-                    cachedProgress = merge(
-                        cachedProgress,
-                        new Progress(serverHighest, false)
-                    );
-
-                    writeBackup(cachedProgress);
+                    cachedProgress =
+                        confirmedProgress;
 
                 } catch (RuntimeException exception) {
 
@@ -488,8 +609,8 @@ public class OnlineAccountService
 
                 syncError = "";
 
-                // If another stage was completed
-                // while this request was running.
+                // Synchronize another completed
+                // stage if it was saved during HTTP.
 
                 if (cachedProgress.completedStages()
                     > serverHighest) {
@@ -500,13 +621,24 @@ public class OnlineAccountService
         );
     }
 
+    // =========================
+    // SAVE STATUS
+    // =========================
+
     public String getSyncStatus() {
 
+        if (reauthRequired) {
+
+            return "Sesi berakhir. Logout dan login kembali.";
+        }
+
         if (syncing) {
+
             return "Menyinkronkan progress...";
         }
 
         if (!syncError.isEmpty()) {
+
             return syncError;
         }
 
@@ -519,6 +651,10 @@ public class OnlineAccountService
         return "Progress online tersimpan.";
     }
 
+    // =========================
+    // SESSION
+    // =========================
+
     public AccountSession getSession() {
 
         return session;
@@ -527,6 +663,8 @@ public class OnlineAccountService
     public void reset() {
 
         generation++;
+
+        AccountSession oldSession = session;
 
         session = null;
 
@@ -537,6 +675,16 @@ public class OnlineAccountService
 
         syncing = false;
 
+        reauthRequired = false;
+
         syncError = "";
+
+        if (oldSession != null
+            && oldSession.online()) {
+
+            api.logout(
+                oldSession.token()
+            );
+        }
     }
 }

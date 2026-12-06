@@ -1,3 +1,4 @@
+
 package com.uiescape.frontend.service;
 
 import com.badlogic.gdx.Gdx;
@@ -14,16 +15,16 @@ import java.util.concurrent.TimeUnit;
 
 public class ApiClient {
 
-    // Replace this with your actual Railway URL
-    // after the backend is ready for online use.
     private static final String DEFAULT_BASE_URL =
         "https://project-oop-production.up.railway.app";
 
     public static final String BASE_URL =
         resolveBaseUrl();
 
-    private static final int HEALTH_TIMEOUT = 60;
+    public static final String SESSION_ERROR =
+        "Sesi tidak valid. Silakan logout dan login kembali.";
 
+    private static final int HEALTH_TIMEOUT = 60;
     private static final int REQUEST_TIMEOUT = 20;
 
     private final HttpClient client =
@@ -66,6 +67,7 @@ public class ApiClient {
         send(
             "/api/health",
             null,
+            null,
             HEALTH_TIMEOUT,
             callback
         );
@@ -80,9 +82,19 @@ public class ApiClient {
         ServiceCallback<JsonValue> callback
     ) {
 
+        get(path, null, callback);
+    }
+
+    public void get(
+        String path,
+        String token,
+        ServiceCallback<JsonValue> callback
+    ) {
+
         send(
             path,
             null,
+            token,
             REQUEST_TIMEOUT,
             callback
         );
@@ -98,11 +110,47 @@ public class ApiClient {
         ServiceCallback<JsonValue> callback
     ) {
 
+        post(path, body, null, callback);
+    }
+
+    public void post(
+        String path,
+        JsonValue body,
+        String token,
+        ServiceCallback<JsonValue> callback
+    ) {
+
         send(
             path,
             body,
+            token,
             REQUEST_TIMEOUT,
             callback
+        );
+    }
+
+    // =========================
+    // LOGOUT
+    // =========================
+
+    public void logout(String token) {
+
+        if (token == null || token.isBlank()) {
+
+            return;
+        }
+
+        JsonValue body =
+            new JsonValue(JsonValue.ValueType.object);
+
+        post(
+            "/api/logout",
+            body,
+            token,
+            (json, error) -> {
+                // Local logout must not depend
+                // on network availability.
+            }
         );
     }
 
@@ -113,6 +161,7 @@ public class ApiClient {
     private void send(
         String path,
         JsonValue body,
+        String token,
         int timeout,
         ServiceCallback<JsonValue> callback
     ) {
@@ -138,6 +187,17 @@ public class ApiClient {
                         "application/json"
                     );
 
+            boolean authenticated =
+                token != null && !token.isBlank();
+
+            if (authenticated) {
+
+                builder.header(
+                    "Authorization",
+                    "Bearer " + token
+                );
+            }
+
             if (body == null) {
 
                 builder.GET();
@@ -160,7 +220,6 @@ public class ApiClient {
 
             client.sendAsync(
                     builder.build(),
-
                     HttpResponse.BodyHandlers.ofString()
                 )
 
@@ -187,7 +246,6 @@ public class ApiClient {
 
                             callback.complete(
                                 null,
-
                                 "Server tidak dapat dihubungi."
                             );
 
@@ -196,6 +254,7 @@ public class ApiClient {
 
                         handleResponse(
                             response,
+                            authenticated,
                             callback
                         );
                     });
@@ -205,7 +264,6 @@ public class ApiClient {
 
             callback.complete(
                 null,
-
                 "Gagal membuat request ke server."
             );
         }
@@ -217,14 +275,25 @@ public class ApiClient {
 
     private void handleResponse(
         HttpResponse<String> response,
+        boolean authenticated,
         ServiceCallback<JsonValue> callback
     ) {
 
-        JsonValue result = null;
-
-        String error = null;
-
         int status = response.statusCode();
+
+        if (authenticated
+            && (status == 401 || status == 403)) {
+
+            callback.complete(
+                null,
+                SESSION_ERROR
+            );
+
+            return;
+        }
+
+        JsonValue result = null;
+        String error = null;
 
         try {
 
@@ -253,10 +322,7 @@ public class ApiClient {
                     + ").";
         }
 
-        callback.complete(
-            result,
-            error
-        );
+        callback.complete(result, error);
     }
 
     // =========================

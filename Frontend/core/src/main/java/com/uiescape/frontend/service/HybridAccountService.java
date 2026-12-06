@@ -1,3 +1,4 @@
+
 package com.uiescape.frontend.service;
 
 import java.nio.charset.StandardCharsets;
@@ -7,6 +8,7 @@ public class HybridAccountService
     implements AuthService, ProgressService {
 
     public enum Mode {
+
         CONNECTING,
         ONLINE,
         OFFLINE
@@ -27,16 +29,18 @@ public class HybridAccountService
 
     private int generation;
 
+    // =========================
+    // SERVER HEALTH CHECK
+    // =========================
+
     public void prepare(
         ServiceCallback<Mode> callback
     ) {
 
-        // Keep the same mode when returning
-        // from registration to login.
-
         if (mode != Mode.CONNECTING) {
 
             callback.complete(mode, null);
+
             return;
         }
 
@@ -45,6 +49,7 @@ public class HybridAccountService
         api.health((json, error) -> {
 
             if (requestGeneration != generation) {
+
                 return;
             }
 
@@ -59,21 +64,33 @@ public class HybridAccountService
                 );
 
             } catch (RuntimeException ignored) {
+
                 available = false;
             }
 
             mode = available
+
                 ? Mode.ONLINE
+
                 : Mode.OFFLINE;
 
-            callback.complete(mode, null);
+            callback.complete(
+                mode,
+                null
+            );
         });
     }
+
+    // =========================
+    // VALIDATION
+    // =========================
 
     private String normalize(String username) {
 
         return username == null
+
             ? ""
+
             : username.trim()
             .toLowerCase(Locale.ROOT);
     }
@@ -107,6 +124,10 @@ public class HybridAccountService
         return null;
     }
 
+    // =========================
+    // REGISTER
+    // =========================
+
     @Override
     public void register(
         String username,
@@ -116,26 +137,39 @@ public class HybridAccountService
 
         String account = normalize(username);
 
-        String error = validate(account, password);
+        String error = validate(
+            account,
+            password
+        );
 
         if (error != null) {
+
             callback.complete(null, error);
+
             return;
         }
 
         if (mode == Mode.ONLINE) {
 
             online.register(
-                account, password, callback
+                account,
+                password,
+                callback
             );
 
         } else {
 
             offline.register(
-                account, password, callback
+                account,
+                password,
+                callback
             );
         }
     }
+
+    // =========================
+    // LOGIN
+    // =========================
 
     @Override
     public void login(
@@ -146,20 +180,31 @@ public class HybridAccountService
 
         String account = normalize(username);
 
-        String error = validate(account, password);
+        String error = validate(
+            account,
+            password
+        );
 
         if (error != null) {
+
             callback.complete(null, error);
+
             return;
         }
 
         if (mode == Mode.ONLINE) {
 
             online.login(
-                account, password, callback
+                account,
+                password,
+                callback
             );
 
         } else {
+
+            offlineSession = null;
+
+            int requestGeneration = generation;
 
             offline.login(
                 account,
@@ -167,13 +212,20 @@ public class HybridAccountService
 
                 (result, loginError) -> {
 
+                    if (requestGeneration != generation) {
+
+                        return;
+                    }
+
                     if (loginError == null) {
 
                         offlineSession =
                             new AccountSession(
+
                                 null,
                                 result,
-                                false
+                                false,
+                                null
                             );
                     }
 
@@ -186,13 +238,23 @@ public class HybridAccountService
         }
     }
 
+    // =========================
+    // SESSION VALIDATION
+    // =========================
+
     private boolean validSession(String username) {
 
-        AccountSession session = getSession();
+        AccountSession session =
+            getSession();
 
         return session != null
+
             && session.username().equals(username);
     }
+
+    // =========================
+    // LOAD PROGRESS
+    // =========================
 
     @Override
     public void load(
@@ -212,13 +274,23 @@ public class HybridAccountService
 
         if (mode == Mode.ONLINE) {
 
-            online.load(username, callback);
+            online.load(
+                username,
+                callback
+            );
 
         } else {
 
-            offline.load(username, callback);
+            offline.load(
+                username,
+                callback
+            );
         }
     }
+
+    // =========================
+    // SAVE PROGRESS
+    // =========================
 
     @Override
     public void save(
@@ -240,16 +312,24 @@ public class HybridAccountService
         if (mode == Mode.ONLINE) {
 
             online.save(
-                username, progress, callback
+                username,
+                progress,
+                callback
             );
 
         } else {
 
             offline.save(
-                username, progress, callback
+                username,
+                progress,
+                callback
             );
         }
     }
+
+    // =========================
+    // GETTERS
+    // =========================
 
     public AccountSession getSession() {
 
@@ -261,6 +341,7 @@ public class HybridAccountService
     }
 
     public Mode getMode() {
+
         return mode;
     }
 
@@ -289,6 +370,10 @@ public class HybridAccountService
         return "Progress offline tersimpan.";
     }
 
+    // =========================
+    // RETRY SYNCHRONIZATION
+    // =========================
+
     public void retrySync() {
 
         if (mode == Mode.ONLINE) {
@@ -296,6 +381,10 @@ public class HybridAccountService
             online.syncProgress();
         }
     }
+
+    // =========================
+    // LOGOUT
+    // =========================
 
     public void reset() {
 
@@ -307,6 +396,10 @@ public class HybridAccountService
 
         mode = Mode.CONNECTING;
     }
+
+    // =========================
+    // CLEANUP
+    // =========================
 
     public void dispose() {
 
