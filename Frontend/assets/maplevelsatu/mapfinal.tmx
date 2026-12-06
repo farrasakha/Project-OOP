@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="20" height="15" tilewidth="16" tileheight="16" infinite="0" nextlayerid="23" nextobjectid="25">
+<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="20" height="15" tilewidth="16" tileheight="16" infinite="0" nextlayerid="23" nextobjectid="33">
  <tileset firstgid="1" source="forest.tsx"/>
  <tileset firstgid="209" source="forest_terrain.tsx"/>
  <tileset firstgid="465" source="rumah.tsx"/>
@@ -347,7 +347,7 @@
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 </data>
  </layer>
- <objectgroup id="20" name="collision">
+ <objectgroup id="20" name="Collision">
   <object id="1" x="2.40817" y="184.827">
    <polygon points="0,0 35.2194,-6.32143 37.6276,13.5459 64.7194,16.8572 67.4286,31.6072 76.7603,34.0153 78.2654,49.9694 2.70919,50.8725"/>
   </object>
@@ -406,12 +406,50 @@
    <polygon points="0,0 -3.31123,22.2755 7.82654,20.4694 3.31123,0"/>
   </object>
  </objectgroup>
- <objectgroup id="21" name="item">
-  <object id="20" name="item1" x="110.776" y="96.3266"/>
-  <object id="21" name="item3" x="208.607" y="96.9286"/>
-  <object id="22" name="item2" x="159.541" y="144.791"/>
- </objectgroup>
  <objectgroup id="22" name="Gameplay">
-  <object id="23" name="PlayerSpawn" x="154.333" y="213.667" width="12" height="20"/>
+  <object id="23" name="PlayerSpawn" x="154" y="215" width="12" height="20"/>
+  <object id="25" name="Lizard1" x="82" y="60" width="16" height="16">
+   <properties>
+    <property name="enemyType" value="LIZARD"/>
+    <property name="patrolMaxX" type="float" value="220"/>
+    <property name="patrolMinX" type="float" value="82"/>
+    <property name="startDicection" type="int" value="1"/>
+   </properties>
+  </object>
+  <object id="26" name="Lizard2" x="240" y="78" width="16" height="16">
+   <properties>
+    <property name="enemyType" value="LIZARD"/>
+    <property name="patrolMaxX" type="float" value="240"/>
+    <property name="patrolMinX" type="float" value="65"/>
+    <property name="startDirection" type="float" value="-1"/>
+   </properties>
+  </object>
+  <object id="27" name="Lizard3" x="50" y="105" width="16" height="16">
+   <properties>
+    <property name="enemyType" value="LIZARD"/>
+    <property name="patrolMaxX" type="float" value="248"/>
+    <property name="patrolMinX" type="float" value="50"/>
+    <property name="startDirection" type="int" value="1"/>
+   </properties>
+  </object>
+  <object id="28" name="Lizard4" x="238" y="127" width="16" height="16">
+   <properties>
+    <property name="enemyType" value="LIZARD"/>
+    <property name="patrolMaxX" value="238"/>
+    <property name="patrolMinX" value="65"/>
+    <property name="startDirection" type="int" value="-1"/>
+   </properties>
+  </object>
+  <object id="29" name="Lizard5" x="98" y="158" width="16" height="16">
+   <properties>
+    <property name="enemyType" value="LIZARD"/>
+    <property name="patrolMaxX" type="float" value="205"/>
+    <property name="patrolMinX" type="float" value="98"/>
+    <property name="startDirection" type="int" value="1"/>
+   </properties>
+  </object>
+  <object id="30" name="MapPickup1" x="122" y="106" width="12" height="12"/>
+  <object id="31" name="MapPickup2" x="200" y="82" width="12" height="12"/>
+  <object id="32" name="MapPickup3" x="154" y="128" width="12" height="12"/>
  </objectgroup>
 </map>
