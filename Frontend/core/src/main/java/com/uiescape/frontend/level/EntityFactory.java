@@ -6,6 +6,7 @@ import com.badlogic.gdx.math.Rectangle;
 import com.uiescape.frontend.items.Coin;
 import com.uiescape.frontend.items.Key;
 import com.uiescape.frontend.items.Chest;
+import com.uiescape.frontend.items.MapPickup;
 
 import com.uiescape.frontend.enemy.Enemy;
 import com.uiescape.frontend.enemy.Monkey;
@@ -39,8 +40,44 @@ public class EntityFactory {
         float maxX,
 
         float minY,
-        float maxY
+        float maxY,
+
+        int startDirection
     ) {
+
+        // Constructor lama untuk kompatibilitas
+        // dengan Level 1 dan Level 2.
+        public EnemySpawn(
+            String name,
+            EnemyType type,
+
+            float x,
+            float y,
+
+            float width,
+            float height,
+
+            float minX,
+            float maxX,
+
+            float minY,
+            float maxY
+        ) {
+
+            this(
+                name,
+                type,
+                x,
+                y,
+                width,
+                height,
+                minX,
+                maxX,
+                minY,
+                maxY,
+                1
+            );
+        }
     }
 
     // Texture untuk masing-masing item
@@ -70,7 +107,7 @@ public class EntityFactory {
         this.closedChestImage = closedChestImage;
         this.openedChestImage = openedChestImage;
 
-        // Mendaftarkan enemy Monkey yang sudah tersedia
+        // Mendaftarkan enemy Monkey
         registerEnemyCreator(
             EnemyType.MONKEY,
 
@@ -114,6 +151,18 @@ public class EntityFactory {
         );
     }
 
+    // Membuat object map pickup untuk Level 3
+    public MapPickup createMapPickup(
+        Rectangle position,
+        TextureRegion mapImage
+    ) {
+
+        return new MapPickup(
+            position,
+            mapImage
+        );
+    }
+
     // Mendaftarkan pembuat enemy berdasarkan tipenya
     public void registerEnemyCreator(
         EnemyType type,
@@ -128,6 +177,7 @@ public class EntityFactory {
 
     // Memeriksa apakah enemy sudah terdaftar
     public boolean supportsEnemy(EnemyType type) {
+
         return enemyCreators.containsKey(type);
     }
 

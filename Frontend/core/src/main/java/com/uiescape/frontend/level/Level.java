@@ -1,24 +1,19 @@
 package com.uiescape.frontend.level;
 
 import com.badlogic.gdx.Gdx;
-
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
-
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 
 import com.badlogic.gdx.maps.MapLayer;
 import com.badlogic.gdx.maps.MapObject;
-
 import com.badlogic.gdx.maps.objects.PolygonMapObject;
 import com.badlogic.gdx.maps.objects.RectangleMapObject;
-
 import com.badlogic.gdx.maps.tiled.TiledMap;
 import com.badlogic.gdx.maps.tiled.TiledMapTileLayer;
 import com.badlogic.gdx.maps.tiled.TmxMapLoader;
-
 import com.badlogic.gdx.maps.tiled.renderers.OrthogonalTiledMapRenderer;
 
 import com.badlogic.gdx.math.EarClippingTriangulator;
@@ -34,6 +29,7 @@ import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.uiescape.frontend.items.Coin;
 import com.uiescape.frontend.items.Key;
 import com.uiescape.frontend.items.Chest;
+import com.uiescape.frontend.items.MapPickup;
 
 import com.uiescape.frontend.enemy.Enemy;
 import com.uiescape.frontend.enemy.Monkey;
@@ -44,7 +40,6 @@ import com.uiescape.frontend.level.EntityFactory.EnemySpawn;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-
 import java.util.function.Function;
 import java.util.function.BiConsumer;
 
@@ -58,10 +53,12 @@ public class Level {
 
     private static final String[] MAP_PATHS = {
         MapKeys.LEVEL_ONE_MAP,
-        MapKeys.LEVEL_TWO_MAP
+        MapKeys.LEVEL_TWO_MAP,
+        MapKeys.LEVEL_THREE_MAP
     };
 
     private static final boolean[] READY = {
+        true,
         true,
         true
     };
@@ -79,11 +76,8 @@ public class Level {
     // =========================
 
     private final TiledMap map;
-
     private final OrthogonalTiledMapRenderer renderer;
-
     private final OrthographicCamera camera;
-
     private final FitViewport viewport;
 
     private final float worldWidth;
@@ -116,10 +110,11 @@ public class Level {
     // =========================
 
     private final Array<Coin> coins = new Array<>();
-
     private final Array<Key> keys = new Array<>();
-
     private final Array<Chest> chests = new Array<>();
+
+    private final Array<MapPickup> mapPickups =
+        new Array<>();
 
     // Chest khusus Level 1.
     private Chest bananaChest;
@@ -146,6 +141,7 @@ public class Level {
 
     private Texture nutTexture;
     private Texture collectibleTexture;
+    private Texture mapPickupTexture;
 
     private TextureRegion coinImage;
     private TextureRegion keyImage;
@@ -156,23 +152,20 @@ public class Level {
 
     private TextureRegion nutImage;
     private TextureRegion collectibleImage;
+    private TextureRegion mapPickupImage;
 
     // =========================
     // GAMEPLAY OBJECTS
     // =========================
 
     private final Rectangle playerSpawn;
-
     private final Rectangle exchangeTable;
-
     private final Rectangle exit;
 
     private final int coinCost;
 
-    // Factory untuk pembuatan entity.
     private final EntityFactory factory;
 
-    // Data spawn enemy.
     private final EnemySpawn monkeyData;
 
     private final List<EnemySpawn> enemySpawns;
@@ -181,7 +174,6 @@ public class Level {
     // LEVEL AVAILABILITY
     // =========================
 
-    // Memeriksa ketersediaan level.
     public static boolean isReady(int stageIndex) {
 
         return stageIndex >= 0
@@ -193,7 +185,6 @@ public class Level {
     }
 
     public static int getStageCount() {
-
         return MAP_PATHS.length;
     }
 
@@ -202,7 +193,6 @@ public class Level {
     // =========================
 
     public Level() {
-
         this(0);
     }
 
@@ -247,7 +237,6 @@ public class Level {
         );
 
         worldWidth = mapWidth * tileWidth;
-
         worldHeight = mapHeight * tileHeight;
 
         // Kamera statis menampilkan seluruh map.
@@ -266,7 +255,6 @@ public class Level {
 
         // Memisahkan layer background dan foreground.
         IntArray background = new IntArray();
-
         IntArray foreground = new IntArray();
 
         for (int i = 0;
@@ -292,12 +280,10 @@ public class Level {
         }
 
         backgroundLayers = background.toArray();
-
         foregroundLayers = foreground.toArray();
 
         // Memuat collision dan texture item.
         loadCollision();
-
         loadItemTextures();
 
         // Inisialisasi EntityFactory.
@@ -308,65 +294,152 @@ public class Level {
             openedChestImage
         );
 
-        // Membuat coin melalui Factory.
-        loadItems(
-            MapKeys.COINS,
-            factory::createCoin,
-            (name, coin) -> coins.add(coin)
-        );
+        // Coin, key, dan chest hanya tersedia
+        // pada Level 1 dan Level 2.
+        if (!isLevelThree()) {
 
-        // Membuat key melalui Factory.
-        loadItems(
-            MapKeys.KEYS,
-            factory::createKey,
-            (name, key) -> keys.add(key)
-        );
+            loadItems(
+                MapKeys.COINS,
+                factory::createCoin,
+                (name, coin) -> coins.add(coin)
+            );
 
-        // Membuat chest melalui Factory.
-        loadItems(
-            MapKeys.CHESTS,
-            factory::createChest,
-            this::registerChest
-        );
+            loadItems(
+                MapKeys.KEYS,
+                factory::createKey,
+                (name, key) -> keys.add(key)
+            );
 
-        // Menyimpan data spawn seluruh enemy.
+            loadItems(
+                MapKeys.CHESTS,
+                factory::createChest,
+                this::registerChest
+            );
+        }
+
         List<EnemySpawn> spawns = new ArrayList<>();
 
-        if (isLevelTwo()) {
+        if (isLevelThree()) {
+
+            // =========================
+            // LEVEL 3 CONFIGURATION
+            // =========================
+
+            // PlayerSpawn sebelum gerbang.
+            // Tiled X = 155, Y = 215.
+            // LibGDX Y = 240 - 215 - 20 = 5.
+            playerSpawn = readRectangle(
+                MapKeys.PLAYER_SPAWN,
+                155f,
+                5f,
+                12f,
+                20f
+            );
+
+            // Tidak ada meja penukaran peta.
+            exchangeTable = new Rectangle(
+                -1000f,
+                -1000f,
+                0f,
+                0f
+            );
+
+            // Tidak ada Exit.
+            exit = new Rectangle(
+                -1000f,
+                -1000f,
+                0f,
+                0f
+            );
+
+            // Tidak ada monyet dan harga peta.
+            monkeyData = null;
+            coinCost = 0;
+
+            // Lizard1
+            // Tiled X = 82, Y = 60.
+            spawns.add(readLevelThreeLizard(
+                MapKeys.LIZARD_ONE,
+                82f,
+                164f,
+                82f,
+                220f,
+                1
+            ));
+
+            // Lizard2
+            // Tiled X = 240, Y = 78.
+            spawns.add(readLevelThreeLizard(
+                MapKeys.LIZARD_TWO,
+                240f,
+                146f,
+                65f,
+                240f,
+                -1
+            ));
+
+            // Lizard3
+            // Tiled X = 50, Y = 105.
+            spawns.add(readLevelThreeLizard(
+                MapKeys.LIZARD_THREE,
+                50f,
+                119f,
+                50f,
+                248f,
+                1
+            ));
+
+            // Lizard4
+            // Tiled X = 238, Y = 127.
+            spawns.add(readLevelThreeLizard(
+                MapKeys.LIZARD_FOUR,
+                238f,
+                97f,
+                65f,
+                238f,
+                -1
+            ));
+
+            // Lizard5
+            // Tiled X = 98, Y = 158.
+            spawns.add(readLevelThreeLizard(
+                MapKeys.LIZARD_FIVE,
+                98f,
+                66f,
+                98f,
+                205f,
+                1
+            ));
+
+            // Memuat tiga peta Level 3.
+            loadLevelThreeMapPickups();
+
+        } else if (isLevelTwo()) {
 
             // =========================
             // LEVEL 2 CONFIGURATION
             // =========================
 
-            // Posisi awal player.
             playerSpawn = readRectangle(
                 MapKeys.PLAYER_SPAWN,
-
                 33.5f,
                 6.5f,
-
                 12f,
                 20f
             );
 
-            // Posisi meja penukaran peta.
             exchangeTable = readRectangle(
                 MapKeys.EXCHANGE_TABLE,
-
                 560f,
                 96f,
-
                 34f,
                 24f
             );
 
-            // Posisi pintu keluar.
             exit = readRectangle(
                 MapKeys.EXIT,
-
                 578.917f,
                 299.41667f,
-
                 24f,
                 16f
             );
@@ -374,15 +447,11 @@ public class Level {
             // Posisi dan batas patrol monyet.
             monkeyData = readEnemy(
                 MapKeys.MONKEY_ONE,
-
                 EnemyType.MONKEY,
-
                 325f,
                 120f,
-
                 325f,
                 325f,
-
                 100f,
                 145f
             );
@@ -390,18 +459,13 @@ public class Level {
             spawns.add(monkeyData);
 
             // Posisi dan batas patrol biawak.
-            // Disesuaikan dengan posisi terbaru di Tiled.
             spawns.add(readEnemy(
                 MapKeys.LIZARD_ONE,
-
                 EnemyType.LIZARD,
-
                 550f,
                 44f,
-
                 550f,
                 590f,
-
                 44f,
                 44f
             ));
@@ -409,15 +473,11 @@ public class Level {
             // Tupai berada pada posisi tetap.
             spawns.add(readEnemy(
                 MapKeys.SQUIRREL_ONE,
-
                 EnemyType.SQUIRREL,
-
                 90f,
                 265f,
-
                 90f,
                 90f,
-
                 265f,
                 265f
             ));
@@ -429,7 +489,6 @@ public class Level {
 
                 Gdx.app.error(
                     TAG,
-
                     "Level 2 has no coins. "
                         + "Check the Coins object layer."
                 );
@@ -443,61 +502,46 @@ public class Level {
 
             playerSpawn = readRectangle(
                 MapKeys.PLAYER_SPAWN,
-
                 210f,
                 12f,
-
                 12f,
                 20f
             );
 
             exchangeTable = readRectangle(
                 MapKeys.EXCHANGE_TABLE,
-
                 33f,
                 170f,
-
                 25f,
                 22f
             );
 
             exit = readRectangle(
                 MapKeys.EXIT,
-
                 254f,
                 220f,
-
                 19f,
                 16f
             );
 
-            // Mempertahankan posisi monyet Level 1.
             monkeyData = readEnemy(
                 MapKeys.MONKEY,
-
                 EnemyType.MONKEY,
-
                 243f,
                 138f,
-
                 243f,
                 243f,
-
                 120f,
                 170f
             );
 
             spawns.add(monkeyData);
 
-            // Mempertahankan harga peta Level 1.
             coinCost = Math.max(
                 1,
-
                 (int) readNumber(
                     MapKeys.EXCHANGE_TABLE,
-
                     MapKeys.COIN_COST,
-
                     3f
                 )
             );
@@ -506,26 +550,19 @@ public class Level {
         // Menyimpan data enemy dalam list read-only.
         enemySpawns = List.copyOf(spawns);
 
-        // Memeriksa konfigurasi level.
         validateLevelData();
 
         // Menampilkan informasi level pada console.
         Gdx.app.log(
             TAG,
-
             "Loaded Stage " + (stageIndex + 1)
-
                 + " | World: " + worldWidth
                 + " x " + worldHeight
-
                 + " | Coins: " + coins.size
-
                 + " | Keys: " + keys.size
-
                 + " | Chests: " + chests.size
-
+                + " | Map pickups: " + mapPickups.size
                 + " | Map cost: " + coinCost
-
                 + " | Enemy spawns: " + enemySpawns.size()
         );
     }
@@ -542,7 +579,6 @@ public class Level {
         );
 
         if (layer == null) {
-
             return null;
         }
 
@@ -552,10 +588,8 @@ public class Level {
     // Membaca posisi dan ukuran rectangle.
     private Rectangle readRectangle(
         String name,
-
         float x,
         float y,
-
         float width,
         float height
     ) {
@@ -578,18 +612,14 @@ public class Level {
         // Menggunakan posisi cadangan jika objek tidak ada.
         Gdx.app.log(
             TAG,
-
             "Missing or invalid object: " + name
-
                 + ". Using fallback position ("
-
                 + x + ", " + y + ")"
         );
 
         return new Rectangle(
             x,
             y,
-
             width,
             height
         );
@@ -598,9 +628,7 @@ public class Level {
     // Membaca custom property berupa angka.
     private float readNumber(
         String objectName,
-
         String propertyName,
-
         float fallback
     ) {
 
@@ -608,7 +636,6 @@ public class Level {
             getGameplayObject(objectName);
 
         if (object == null) {
-
             return fallback;
         }
 
@@ -627,7 +654,7 @@ public class Level {
                 : fallback;
         }
 
-        // Mendukung property lama berbentuk string.
+        // Mendukung property berbentuk string.
         if (value instanceof String) {
 
             try {
@@ -637,7 +664,6 @@ public class Level {
                 );
 
                 if (Float.isFinite(result)) {
-
                     return result;
                 }
 
@@ -645,9 +671,7 @@ public class Level {
 
                 Gdx.app.log(
                     TAG,
-
                     "Invalid property: "
-
                         + objectName + "." + propertyName
                 );
             }
@@ -660,28 +684,21 @@ public class Level {
     // ENEMY SPAWN DATA
     // =========================
 
-    // Membaca data enemy berdasarkan objek Tiled.
     private EnemySpawn readEnemy(
         String name,
-
         EnemyType expectedType,
-
         float fallbackX,
         float fallbackY,
-
         float fallbackMinX,
         float fallbackMaxX,
-
         float fallbackMinY,
         float fallbackMaxY
     ) {
 
         Rectangle rect = readRectangle(
             name,
-
             fallbackX,
             fallbackY,
-
             16f,
             16f
         );
@@ -710,11 +727,8 @@ public class Level {
 
                         Gdx.app.error(
                             TAG,
-
                             name + " has incorrect enemyType. "
-
                                 + "Expected: " + expectedType
-
                                 + ". Using expected type."
                         );
                     }
@@ -723,7 +737,6 @@ public class Level {
 
                     Gdx.app.error(
                         TAG,
-
                         "Unknown enemyType for " + name
                     );
                 }
@@ -733,63 +746,90 @@ public class Level {
         // Membaca batas patrol horizontal.
         float minX = readNumber(
             name,
-
             MapKeys.PATROL_MIN_X,
-
             fallbackMinX
         );
 
         float maxX = readNumber(
             name,
-
             MapKeys.PATROL_MAX_X,
-
             fallbackMaxX
         );
 
         // Membaca batas patrol vertikal.
         float minY = readNumber(
             name,
-
             MapKeys.PATROL_MIN_Y,
-
             fallbackMinY
         );
 
         float maxY = readNumber(
             name,
-
             MapKeys.PATROL_MAX_Y,
-
             fallbackMaxY
         );
 
-        // Memastikan batas minimum dan maksimum benar.
         float lowerX = Math.min(minX, maxX);
-
         float upperX = Math.max(minX, maxX);
 
         float lowerY = Math.min(minY, maxY);
-
         float upperY = Math.max(minY, maxY);
 
-        // Menghasilkan data spawn enemy.
         return new EnemySpawn(
             name,
-
             expectedType,
-
             rect.x,
             rect.y,
-
             rect.width,
             rect.height,
-
             lowerX,
             upperX,
-
             lowerY,
             upperY
+        );
+    }
+
+    // Membaca konfigurasi biawak khusus Level 3.
+    private EnemySpawn readLevelThreeLizard(
+        String name,
+        float fallbackX,
+        float fallbackY,
+        float fallbackMinX,
+        float fallbackMaxX,
+        int fallbackDirection
+    ) {
+
+        int startDirection = readNumber(
+            name,
+            MapKeys.START_DIRECTION,
+            fallbackDirection
+        ) < 0f ? -1 : 1;
+
+        EnemySpawn spawn = readEnemy(
+            name,
+            EnemyType.LIZARD,
+            fallbackX,
+            fallbackY,
+            fallbackMinX,
+            fallbackMaxX,
+            fallbackY,
+            fallbackY
+        );
+
+        // Patrol Level 3 hanya bergerak horizontal.
+        // Posisi Y mengikuti koordinat spawn.
+        return new EnemySpawn(
+            spawn.name(),
+            spawn.type(),
+            spawn.x(),
+            spawn.y(),
+            spawn.width(),
+            spawn.height(),
+            spawn.minX(),
+            spawn.maxX(),
+            spawn.y(),
+            spawn.y(),
+            startDirection
         );
     }
 
@@ -810,7 +850,6 @@ public class Level {
     // Mendaftarkan pembuat enemy baru.
     public void registerEnemyCreator(
         EnemyType type,
-
         Function<EnemySpawn, Enemy> creator
     ) {
 
@@ -820,7 +859,7 @@ public class Level {
         );
     }
 
-    // Memeriksa apakah tipe enemy sudah tersedia.
+    // Memeriksa apakah tipe enemy tersedia.
     public boolean supportsEnemy(EnemyType type) {
 
         return factory.supportsEnemy(type);
@@ -836,12 +875,72 @@ public class Level {
     // ITEM LOADING
     // =========================
 
+    // Memuat tiga peta khusus Level 3.
+    private void loadLevelThreeMapPickups() {
+
+        mapPickupTexture = loadTexture(
+            TREASURE_PATH
+        );
+
+        // Sprite peta pada baris 7, kolom 6.
+        mapPickupImage = new TextureRegion(
+            mapPickupTexture,
+            160,
+            192,
+            32,
+            32
+        );
+
+        // MapPickup1
+        // Tiled X = 122, Y = 106.
+        mapPickups.add(
+            factory.createMapPickup(
+                readRectangle(
+                    MapKeys.MAP_PICKUP_ONE,
+                    122f,
+                    122f,
+                    12f,
+                    12f
+                ),
+                mapPickupImage
+            )
+        );
+
+        // MapPickup2
+        // Tiled X = 200, Y = 82.
+        mapPickups.add(
+            factory.createMapPickup(
+                readRectangle(
+                    MapKeys.MAP_PICKUP_TWO,
+                    200f,
+                    146f,
+                    12f,
+                    12f
+                ),
+                mapPickupImage
+            )
+        );
+
+        // MapPickup3
+        // Tiled X = 154, Y = 128.
+        mapPickups.add(
+            factory.createMapPickup(
+                readRectangle(
+                    MapKeys.MAP_PICKUP_THREE,
+                    154f,
+                    100f,
+                    12f,
+                    12f
+                ),
+                mapPickupImage
+            )
+        );
+    }
+
     // Membaca item dan membuatnya melalui Factory.
     private <T> void loadItems(
         String layerName,
-
         Function<Rectangle, T> creator,
-
         BiConsumer<String, T> register
     ) {
 
@@ -851,7 +950,6 @@ public class Level {
 
             Gdx.app.error(
                 TAG,
-
                 "Missing item layer: " + layerName
             );
 
@@ -866,12 +964,10 @@ public class Level {
                     ((RectangleMapObject) object)
                         .getRectangle();
 
-                // Item dapat menggunakan penanda posisi.
                 T entity = creator.apply(position);
 
                 register.accept(
                     object.getName(),
-
                     entity
                 );
 
@@ -879,9 +975,7 @@ public class Level {
 
                 Gdx.app.log(
                     TAG,
-
                     "Unsupported item object: "
-
                         + object.getName()
                 );
             }
@@ -892,23 +986,19 @@ public class Level {
     // CHEST REGISTRATION
     // =========================
 
-    // Mendaftarkan chest sesuai level.
     private void registerChest(
         String name,
-
         Chest chest
     ) {
 
         if (isLevelTwo()) {
 
             if (!registerLevelTwoChest(name, chest)) {
-
                 return;
             }
 
         } else {
 
-            // Chest khusus Level 1.
             if (MapKeys.CHEST_ONE.equals(name)) {
 
                 bananaChest = chest;
@@ -932,7 +1022,6 @@ public class Level {
     // Mendaftarkan identitas chest Level 2.
     private boolean registerLevelTwoChest(
         String name,
-
         Chest chest
     ) {
 
@@ -944,16 +1033,13 @@ public class Level {
                 MapKeys.chestName(i + 1);
 
             if (!expectedName.equals(name)) {
-
                 continue;
             }
 
-            // Mencegah identitas chest yang sama.
             if (levelTwoChests[i] != null) {
 
                 Gdx.app.error(
                     TAG,
-
                     "Duplicate chest: " + name
                 );
 
@@ -967,7 +1053,6 @@ public class Level {
 
         Gdx.app.error(
             TAG,
-
             "Invalid chest name: " + name
         );
 
@@ -978,7 +1063,6 @@ public class Level {
     public int getChestNumber(Chest chest) {
 
         if (chest == null) {
-
             return -1;
         }
 
@@ -987,7 +1071,6 @@ public class Level {
              i++) {
 
             if (levelTwoChests[i] == chest) {
-
                 return i + 1;
             }
         }
@@ -999,7 +1082,6 @@ public class Level {
     public ChestReward getChestReward(Chest chest) {
 
         if (chest == null) {
-
             return ChestReward.NONE;
         }
 
@@ -1007,12 +1089,10 @@ public class Level {
         if (!isLevelTwo()) {
 
             if (chest == bananaChest) {
-
                 return ChestReward.BANANA;
             }
 
             if (chest == heartChest) {
-
                 return ChestReward.HEART;
             }
 
@@ -1022,13 +1102,10 @@ public class Level {
         // Reward Level 2 tanpa syarat urutan.
         return switch (getChestNumber(chest)) {
 
-            // Chest1 berisi senjata acorn.
             case 1 -> ChestReward.NUT;
 
-            // Chest2, Chest3, Chest4 berisi heart.
             case 2, 3, 4 -> ChestReward.HEART;
 
-            // Chest5 berisi hidden treasure.
             case 5 -> ChestReward.COLLECTIBLE;
 
             default -> ChestReward.NONE;
@@ -1050,7 +1127,6 @@ public class Level {
 
             Gdx.app.error(
                 TAG,
-
                 "Missing collision layer."
             );
 
@@ -1115,7 +1191,6 @@ public class Level {
     private void addPolygonCollision(float[] vertices) {
 
         if (vertices.length < 6) {
-
             return;
         }
 
@@ -1127,9 +1202,7 @@ public class Level {
              i += 3) {
 
             int a = indices.get(i) * 2;
-
             int b = indices.get(i + 1) * 2;
-
             int c = indices.get(i + 2) * 2;
 
             float ax = vertices[a];
@@ -1144,22 +1217,17 @@ public class Level {
             // Mengabaikan segitiga tanpa luas.
             float area =
                 (bx - ax) * (cy - ay)
-
                     - (by - ay) * (cx - ax);
 
             if (Math.abs(area) < 0.001f) {
-
                 continue;
             }
 
             collisionShapes.add(
                 new Polygon(
                     new float[] {
-
                         ax, ay,
-
                         bx, by,
-
                         cx, cy
                     }
                 )
@@ -1178,13 +1246,11 @@ public class Level {
 
         obstacleTest.setPosition(
             bounds.x,
-
             bounds.y
         );
 
         obstacleTest.setScale(
             bounds.width,
-
             bounds.height
         );
 
@@ -1192,7 +1258,6 @@ public class Level {
 
             if (Intersector.overlapConvexPolygons(
                 obstacleTest,
-
                 obstacle
             )) {
 
@@ -1214,7 +1279,6 @@ public class Level {
 
         texture.setFilter(
             Texture.TextureFilter.Nearest,
-
             Texture.TextureFilter.Nearest
         );
 
@@ -1231,25 +1295,19 @@ public class Level {
 
         coinImage = new TextureRegion(
             itemSheet,
-
             193, 81,
-
             12, 13
         );
 
         keyImage = new TextureRegion(
             itemSheet,
-
             193, 65,
-
             13, 17
         );
 
         heartImage = new TextureRegion(
             itemSheet,
-
             210, 81,
-
             12, 13
         );
 
@@ -1260,23 +1318,18 @@ public class Level {
 
         closedChestImage = new TextureRegion(
             chestSheet,
-
             4, 88,
-
             24, 24
         );
 
         openedChestImage = new TextureRegion(
             chestSheet,
-
             100, 88,
-
             24, 24
         );
 
         // Reward tambahan hanya tersedia di Level 2.
         if (!isLevelTwo()) {
-
             return;
         }
 
@@ -1289,7 +1342,6 @@ public class Level {
 
             Gdx.app.log(
                 TAG,
-
                 "Acorn sprite missing. Using fallback."
             );
 
@@ -1312,16 +1364,12 @@ public class Level {
                 // Permata ungu pada baris 4 kolom 5.
                 collectibleImage = new TextureRegion(
                     collectibleTexture,
-
                     128, 96,
-
                     32, 32
                 );
 
             } else {
 
-                // Menggunakan sprite cadangan jika
-                // ukuran spritesheet tidak sesuai.
                 collectibleTexture.dispose();
 
                 collectibleTexture =
@@ -1333,7 +1381,6 @@ public class Level {
 
                 Gdx.app.error(
                     TAG,
-
                     "Invalid treasure spritesheet dimensions."
                 );
             }
@@ -1342,7 +1389,6 @@ public class Level {
 
             Gdx.app.log(
                 TAG,
-
                 "Treasure sprite missing. Using fallback."
             );
 
@@ -1364,9 +1410,7 @@ public class Level {
 
         Pixmap pixmap = new Pixmap(
             16,
-
             16,
-
             Pixmap.Format.RGBA8888
         );
 
@@ -1404,7 +1448,6 @@ public class Level {
         );
 
         pixmap.fillRectangle(3, 4, 10, 3);
-
         pixmap.fillRectangle(7, 1, 2, 4);
 
         return createTextureFromPixmap(pixmap);
@@ -1415,9 +1458,7 @@ public class Level {
 
         Pixmap pixmap = new Pixmap(
             16,
-
             16,
-
             Pixmap.Format.RGBA8888
         );
 
@@ -1435,17 +1476,13 @@ public class Level {
 
         pixmap.fillTriangle(
             8, 0,
-
             0, 8,
-
             8, 15
         );
 
         pixmap.fillTriangle(
             8, 0,
-
             15, 8,
-
             8, 15
         );
 
@@ -1456,17 +1493,13 @@ public class Level {
 
         pixmap.fillTriangle(
             8, 2,
-
             2, 8,
-
             8, 13
         );
 
         pixmap.fillTriangle(
             8, 2,
-
             13, 8,
-
             8, 13
         );
 
@@ -1476,7 +1509,6 @@ public class Level {
         );
 
         pixmap.fillRectangle(7, 4, 2, 8);
-
         pixmap.fillRectangle(4, 7, 8, 2);
 
         return createTextureFromPixmap(pixmap);
@@ -1489,7 +1521,6 @@ public class Level {
 
         texture.setFilter(
             Texture.TextureFilter.Nearest,
-
             Texture.TextureFilter.Nearest
         );
 
@@ -1502,14 +1533,33 @@ public class Level {
     // LEVEL VALIDATION
     // =========================
 
-    // Memeriksa konfigurasi item dalam level.
     private void validateLevelData() {
+
+        // Validasi khusus Level 3.
+        if (isLevelThree()) {
+
+            if (mapPickups.size != MapKeys.REQUIRED_MAP_PICKUPS
+                || enemySpawns.size() != 5) {
+
+                Gdx.app.error(
+                    TAG,
+                    "Invalid Level 3 entity count."
+                );
+            }
+
+            if (collisionShapes.size == 0) {
+
+                Gdx.app.error(
+                    TAG,
+                    "Level 3 has no collision shapes."
+                );
+            }
+        }
 
         if (coinCost > coins.size) {
 
             Gdx.app.error(
                 TAG,
-
                 "Map cost is higher than available coins."
             );
         }
@@ -1518,7 +1568,6 @@ public class Level {
 
             Gdx.app.log(
                 TAG,
-
                 "There are fewer keys than chests."
             );
         }
@@ -1534,7 +1583,6 @@ public class Level {
 
                     Gdx.app.error(
                         TAG,
-
                         "Missing " + MapKeys.chestName(i + 1)
                     );
                 }
@@ -1575,6 +1623,11 @@ public class Level {
 
             chest.render(batch);
         }
+
+        for (MapPickup pickup : mapPickups) {
+
+            pickup.render(batch);
+        }
     }
 
     // Merender layer di depan player.
@@ -1589,15 +1642,12 @@ public class Level {
     // Menyesuaikan viewport dengan ukuran window.
     public void resize(
         int width,
-
         int height
     ) {
 
         viewport.update(
             width,
-
             height,
-
             true
         );
     }
@@ -1609,6 +1659,11 @@ public class Level {
     public boolean isLevelTwo() {
 
         return stageIndex == 1;
+    }
+
+    public boolean isLevelThree() {
+
+        return stageIndex == 2;
     }
 
     public int getStageIndex() {
@@ -1651,6 +1706,12 @@ public class Level {
         return chests;
     }
 
+    // Mengambil seluruh peta Level 3.
+    public Array<MapPickup> getMapPickups() {
+
+        return mapPickups;
+    }
+
     public Chest getBananaChest() {
 
         return bananaChest;
@@ -1681,16 +1742,13 @@ public class Level {
         return new Rectangle(playerSpawn);
     }
 
-    // Mempertahankan kompatibilitas dengan GameSession.
+    // API lama untuk Level 1 dan Level 2.
     public Rectangle getMonkeySpawn() {
 
         return new Rectangle(
             monkeyData.x(),
-
             monkeyData.y(),
-
             monkeyData.width(),
-
             monkeyData.height()
         );
     }
@@ -1749,6 +1807,11 @@ public class Level {
         if (collectibleTexture != null) {
 
             collectibleTexture.dispose();
+        }
+
+        if (mapPickupTexture != null) {
+
+            mapPickupTexture.dispose();
         }
     }
 }
