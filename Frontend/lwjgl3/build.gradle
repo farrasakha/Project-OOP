@@ -135,8 +135,15 @@ construo {
   humanName.set(appName)
   jlink {
     guessModulesFromJar.set(false)
-    // You may need to add more modules, as needed.
-    modules.addAll("java.base", "java.management", "java.desktop", "jdk.unsupported")
+
+    modules.addAll(
+      "java.base",
+      "java.management",
+      "java.desktop",
+      "jdk.unsupported",
+      "java.net.http",
+      "jdk.crypto.ec"
+    )
   }
 
   targets.configure {

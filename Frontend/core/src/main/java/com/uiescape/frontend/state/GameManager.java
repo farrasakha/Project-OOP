@@ -27,7 +27,7 @@ public class GameManager {
     // Debug shortcuts for Levels 2 and 3.
 
     private static final boolean DEBUG_LEVEL_SELECT =
-        true;
+        false;
 
     // Compatibility with older classes.
 
