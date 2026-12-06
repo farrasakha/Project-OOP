@@ -3,21 +3,27 @@ package com.uiescape.backend.controller;
 import com.uiescape.backend.service.ApiException;
 import com.uiescape.backend.service.InputValidator;
 import com.uiescape.backend.service.UserService;
+import com.uiescape.backend.service.SessionTokenService;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api")
-@CrossOrigin(origins = "*")
 public class UserController {
 
     @Autowired
     private UserService userService;
+
+    @Autowired
+    private SessionTokenService sessionTokenService;
 
     @PostMapping("/register")
     public ResponseEntity<?> register(
@@ -66,8 +72,40 @@ public class UserController {
                 "password"
         );
 
+        Map<String, Object> account =
+                userService.login(username, password);
+
+        UUID userId = UUID.fromString(
+                account.get("userId").toString()
+        );
+
+        String token =
+                sessionTokenService.createToken(userId);
+
+        Map<String, Object> response =
+                new HashMap<>(account);
+
+        response.put("token", token);
+
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(response);
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<?> logout(
+            @RequestHeader(
+                    value = "Authorization",
+                    required = false
+            ) String authorization
+    ) {
+
+        sessionTokenService.authenticate(authorization);
+
+        sessionTokenService.revoke(authorization);
+
         return ResponseEntity.ok(
-                userService.login(username, password)
+                Map.of("status", "ok")
         );
     }
 }
