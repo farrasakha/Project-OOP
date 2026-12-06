@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="40" height="20" tilewidth="16" tileheight="16" infinite="0" nextlayerid="29" nextobjectid="67">
+<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="40" height="20" tilewidth="16" tileheight="16" infinite="0" nextlayerid="29" nextobjectid="68">
  <tileset firstgid="1" source="forest.tsx"/>
  <tileset firstgid="209" source="forest_terrain.tsx"/>
  <tileset firstgid="465" source="forest_object.tsx"/>
@@ -640,6 +640,9 @@
   </object>
   <object id="66" x="171.125" y="33.25">
    <polygon points="0,0 4,18.625 48.25,19.125 39.375,-2.25"/>
+  </object>
+  <object id="67" x="512.545" y="248.909">
+   <polygon points="0,0 11.0909,-12.7273 5.81818,-39.2727 -10.3636,-39.8182 14.9091,-65.4545 10.9091,-90 84.1818,-90.7273 100.727,-79.6364 53.6364,-76.7273 23.4545,-73.2727 13.6364,-42.9091 15.8182,0.727273 12.9091,12.7273 4.18182,13.0909"/>
   </object>
  </objectgroup>
  <objectgroup id="23" name="Chests">
