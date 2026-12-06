@@ -4,6 +4,7 @@ import com.badlogic.gdx.Gdx;
 
 import com.uiescape.frontend.GameHUD;
 import com.uiescape.frontend.gameplay.GameSession;
+
 import com.uiescape.frontend.level.Level;
 import com.uiescape.frontend.player.PlayerStats;
 
@@ -18,9 +19,12 @@ import com.uiescape.frontend.service.AuthService;
 import com.uiescape.frontend.service.ProgressService;
 import com.uiescape.frontend.service.ProgressService.Progress;
 
+import com.uiescape.frontend.service.HybridAccountService;
+import com.uiescape.frontend.service.AccountSession;
+
 public class GameManager {
 
-    // Enable F2 and F3 for testing.
+    // Debug shortcuts for Levels 2 and 3.
 
     private static final boolean DEBUG_LEVEL_SELECT =
         true;
@@ -45,8 +49,9 @@ public class GameManager {
     private final GameHUD hud;
 
     private final AuthService authService;
-
     private final ProgressService progressService;
+
+    private final HybridAccountService accounts;
 
     private final MenuRenderer menu;
 
@@ -55,7 +60,6 @@ public class GameManager {
     // =========================
 
     private GameState currentState;
-
     private GameState pendingState;
 
     private final Command pauseCommand;
@@ -75,7 +79,6 @@ public class GameManager {
     private boolean saveInFlight;
 
     private String saveError = "";
-
     private String menuMessage = "";
 
     private int accountGeneration;
@@ -92,11 +95,10 @@ public class GameManager {
     private boolean debugRun;
 
     private boolean gameOverPending;
-
     private boolean hiddenTreasurePending;
 
     // =========================
-    // OBSERVER PATTERN
+    // OBSERVER LISTENERS
     // =========================
 
     private final PlayerStats.Listener statsListener =
@@ -112,17 +114,16 @@ public class GameManager {
     public GameManager(
         GameSession session,
         GameHUD hud,
-        AuthService authService,
-        ProgressService progressService
+        HybridAccountService accounts
     ) {
 
         this.session = session;
-
         this.hud = hud;
 
-        this.authService = authService;
+        this.accounts = accounts;
 
-        this.progressService = progressService;
+        this.authService = accounts;
+        this.progressService = accounts;
 
         menu = new MenuRenderer(
             session.getAudio()
@@ -230,7 +231,7 @@ public class GameManager {
     }
 
     // =========================
-    // AUTHENTICATION
+    // LOGIN STATE
     // =========================
 
     public void showLogin(String message) {
@@ -254,7 +255,6 @@ public class GameManager {
         saveInFlight = false;
 
         saveError = "";
-
         menuMessage = "";
 
         debugRun = false;
@@ -267,12 +267,20 @@ public class GameManager {
         );
     }
 
+    // =========================
+    // REGISTER STATE
+    // =========================
+
     public void showRegister() {
 
         changeState(
             new RegisterState(this)
         );
     }
+
+    // =========================
+    // ACCEPT LOGIN SESSION
+    // =========================
 
     public void acceptAccount(
         String username,
@@ -290,26 +298,35 @@ public class GameManager {
         saveInFlight = false;
 
         saveError = "";
-
         menuMessage = "";
 
         showMenu();
     }
+
+    // =========================
+    // LOGOUT
+    // =========================
 
     public void logout() {
 
         if (hasUnsavedProgress()) {
 
             menuMessage =
-                "Retry saving progress before logout. Press S.";
+                "Gagal menyimpan progress lokal. Tekan S.";
 
             return;
         }
+
+        accounts.reset();
 
         showLogin(
             "Logged out successfully."
         );
     }
+
+    // =========================
+    // EXIT APPLICATION
+    // =========================
 
     public void requestExit() {
 
@@ -346,6 +363,10 @@ public class GameManager {
         );
     }
 
+    // =========================
+    // CONTINUE GAME
+    // =========================
+
     public boolean canContinue() {
 
         return username != null
@@ -375,9 +396,6 @@ public class GameManager {
 
             return;
         }
-
-        // Completed 1 -> stage index 1 (Level 2).
-        // Completed 2 -> stage index 2 (Level 3).
 
         beginStage(
             progress.completedStages(),
@@ -480,9 +498,6 @@ public class GameManager {
             session.loadStage(
                 stageIndex,
                 startingLives,
-
-                // Level 2 starts with Banana.
-
                 stageIndex == 1
             );
 
@@ -573,23 +588,12 @@ public class GameManager {
             return;
         }
 
-        // Ensure local progress was saved.
-
-        if (!debugRun
-
-            && progress.completedStages()
-            < stageIndex + 1) {
-
-            menuMessage =
-                "Save progress first. Press S to retry.";
-
-            return;
-        }
+        // No need to wait for server synchronization.
 
         int nextLives =
             session.getStats().getLives();
 
-        // Level 3 always starts with three lives.
+        // Level 3 starts with full health.
 
         if (nextStageIndex == 2) {
 
@@ -605,7 +609,7 @@ public class GameManager {
     }
 
     // =========================
-    // PAUSE SYSTEM
+    // PAUSE COMMAND
     // =========================
 
     private void togglePause() {
@@ -683,7 +687,7 @@ public class GameManager {
         boolean completed =
             session.update(delta);
 
-        // Save achievement immediately.
+        // Save Hidden Treasure locally.
 
         if (hiddenTreasurePending) {
 
@@ -702,7 +706,7 @@ public class GameManager {
             }
         }
 
-        // Game Over takes priority.
+        // Game Over has priority.
 
         if (gameOverPending) {
 
@@ -740,7 +744,6 @@ public class GameManager {
 
                 new Progress(
                     stageIndex + 1,
-
                     desiredProgress.hiddenTreasure()
                 )
             );
@@ -750,7 +753,7 @@ public class GameManager {
 
         menuMessage = "";
 
-        // Final level leads directly to Victory.
+        // Level 3 leads directly to Victory.
 
         if (stageIndex + 1
             >= Level.getStageCount()) {
@@ -788,7 +791,7 @@ public class GameManager {
     }
 
     // =========================
-    // PROGRESS MANAGEMENT
+    // MERGE PROGRESS
     // =========================
 
     private Progress mergeProgress(
@@ -816,6 +819,10 @@ public class GameManager {
             || !desiredProgress.equals(progress);
     }
 
+    // =========================
+    // RETRY SAVE AND SYNC
+    // =========================
+
     public void retrySave() {
 
         saveError = "";
@@ -823,7 +830,13 @@ public class GameManager {
         menuMessage = "";
 
         persistProgress();
+
+        accounts.retrySync();
     }
+
+    // =========================
+    // PERSIST PROGRESS
+    // =========================
 
     private void persistProgress() {
 
@@ -855,7 +868,7 @@ public class GameManager {
 
             (saved, error) -> {
 
-                // Ignore results from old sessions.
+                // Ignore old session callbacks.
 
                 if (generation
                     != accountGeneration) {
@@ -872,8 +885,6 @@ public class GameManager {
 
                     return;
                 }
-
-                // Ensure all requested progress was saved.
 
                 if (saved == null
 
@@ -911,6 +922,10 @@ public class GameManager {
         );
     }
 
+    // =========================
+    // SAVE STATUS
+    // =========================
+
     public String getSaveStatus() {
 
         if (!saveError.isEmpty()) {
@@ -933,11 +948,11 @@ public class GameManager {
             return "Progress not saved. Press S.";
         }
 
-        return "Progress saved.";
+        return accounts.getSaveStatus();
     }
 
     // =========================
-    // AUDIO
+    // AUDIO SYSTEM
     // =========================
 
     public AudioManager getAudio() {
@@ -968,12 +983,17 @@ public class GameManager {
     }
 
     // =========================
-    // GETTERS
+    // ACCOUNT SERVICE GETTERS
     // =========================
 
-    public MenuRenderer getMenu() {
+    public HybridAccountService getAccounts() {
 
-        return menu;
+        return accounts;
+    }
+
+    public AccountSession getAccountSession() {
+
+        return accounts.getSession();
     }
 
     public AuthService getAuthService() {
@@ -984,6 +1004,15 @@ public class GameManager {
     public ProgressService getProgressService() {
 
         return progressService;
+    }
+
+    // =========================
+    // GENERAL GETTERS
+    // =========================
+
+    public MenuRenderer getMenu() {
+
+        return menu;
     }
 
     public String getUsername() {
@@ -1085,6 +1114,8 @@ public class GameManager {
     public void dispose() {
 
         accountGeneration++;
+
+        accounts.dispose();
 
         if (currentState != null) {
 

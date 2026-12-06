@@ -12,16 +12,28 @@ public class RegisterState implements GameState {
 
     private AccountForm form;
 
-    public RegisterState(GameManager manager) {
+    // =========================
+    // CONSTRUCTOR
+    // =========================
+
+    public RegisterState(
+        GameManager manager
+    ) {
+
         this.manager = manager;
     }
+
+    // =========================
+    // ENTER REGISTER SCREEN
+    // =========================
 
     @Override
     public void enter() {
 
         manager.playMenuMusic();
 
-        MenuRenderer ui = manager.getMenu();
+        MenuRenderer ui =
+            manager.getMenu();
 
         ui.activate();
 
@@ -29,9 +41,21 @@ public class RegisterState implements GameState {
             ui,
             true,
             this::register,
+
             () -> manager.showLogin("")
         );
+
+        // Preserve the mode selected on Login.
+
+        form.setMode(
+            manager.getAccounts()
+                .getModeLabel()
+        );
     }
+
+    // =========================
+    // REGISTER
+    // =========================
 
     private void register(
         String username,
@@ -50,16 +74,23 @@ public class RegisterState implements GameState {
             (account, error) -> {
 
                 if (!manager.isCurrent(this)) {
+
                     return;
                 }
 
                 if (error != null) {
 
                     form.setBusy(false);
-                    form.setMessage(error, true);
+
+                    form.setMessage(
+                        error,
+                        true
+                    );
 
                     return;
                 }
+
+                // Return to login after success.
 
                 manager.showLogin(
                     "Account created! Please login."
@@ -67,6 +98,10 @@ public class RegisterState implements GameState {
             }
         );
     }
+
+    // =========================
+    // KEYBOARD INPUT
+    // =========================
 
     @Override
     public void handleInput(float delta) {
@@ -88,6 +123,10 @@ public class RegisterState implements GameState {
         }
     }
 
+    // =========================
+    // RENDER
+    // =========================
+
     @Override
     public void render() {
 
@@ -97,12 +136,17 @@ public class RegisterState implements GameState {
         );
     }
 
+    // =========================
+    // EXIT STATE
+    // =========================
+
     @Override
     public void exit() {
 
         if (form != null) {
 
             form.clearPassword();
+
             form = null;
         }
     }

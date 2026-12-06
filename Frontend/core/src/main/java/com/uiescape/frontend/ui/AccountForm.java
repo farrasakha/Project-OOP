@@ -15,10 +15,18 @@ public class AccountForm {
 
     private final Label messageLabel;
 
+    // Connection mode indicator.
+
+    private final Label modeLabel;
+
     private final BiConsumer<String, String>
         submitAction;
 
     private boolean busy;
+
+    // =========================
+    // CONSTRUCTOR
+    // =========================
 
     public AccountForm(
         MenuRenderer ui,
@@ -29,6 +37,8 @@ public class AccountForm {
 
         this.submitAction = submitAction;
 
+        // Game title.
+
         ui.label(
             "UI ESCAPE",
             340, 570,
@@ -37,15 +47,23 @@ public class AccountForm {
             Color.GOLD
         );
 
+        // Login or Register title.
+
         ui.label(
+
             registering
                 ? "CREATE ACCOUNT"
                 : "LOGIN",
+
             340, 510,
             600, 60,
             1.2f,
             Color.WHITE
         );
+
+        // =========================
+        // USERNAME FIELD
+        // =========================
 
         ui.label(
             "Username",
@@ -61,12 +79,20 @@ public class AccountForm {
             false
         );
 
+        usernameField.setMaxLength(20);
+
         usernameField.setBounds(
             400, 375,
             480, 80
         );
 
-        ui.getStage().addActor(usernameField);
+        ui.getStage().addActor(
+            usernameField
+        );
+
+        // =========================
+        // PASSWORD FIELD
+        // =========================
 
         ui.label(
             "Password",
@@ -87,7 +113,13 @@ public class AccountForm {
             480, 80
         );
 
-        ui.getStage().addActor(passwordField);
+        ui.getStage().addActor(
+            passwordField
+        );
+
+        // =========================
+        // FORM BUTTONS
+        // =========================
 
         if (registering) {
 
@@ -104,8 +136,11 @@ public class AccountForm {
                 "BACK",
                 335, 135,
                 90, 80,
+
                 () -> {
+
                     if (!busy) {
+
                         secondaryAction.run();
                     }
                 }
@@ -126,30 +161,56 @@ public class AccountForm {
                 "REGISTER",
                 650, 125,
                 260, 100,
+
                 () -> {
+
                     if (!busy) {
+
                         secondaryAction.run();
                     }
                 }
             );
         }
 
+        // =========================
+        // STATUS MESSAGE
+        // =========================
+
         messageLabel = ui.label(
             "",
-            330, 45,
-            620, 65,
+            330, 50,
+            620, 60,
             0.75f,
             Color.WHITE
         );
+
+        // =========================
+        // ONLINE/OFFLINE MODE
+        // =========================
+
+        modeLabel = ui.label(
+            "",
+            340, 27,
+            600, 23,
+            0.65f,
+            Color.WHITE
+        );
+
+        // Initial keyboard focus.
 
         ui.getStage().setKeyboardFocus(
             usernameField
         );
     }
 
+    // =========================
+    // SUBMIT FORM
+    // =========================
+
     public void submit() {
 
         if (busy) {
+
             return;
         }
 
@@ -159,7 +220,9 @@ public class AccountForm {
         String password =
             passwordField.getText();
 
-        if (username.isBlank() || password.isEmpty()) {
+        if (username.isBlank()
+
+            || password.isEmpty()) {
 
             setMessage(
                 "Isi username dan password!",
@@ -173,23 +236,37 @@ public class AccountForm {
 
         passwordField.setText("");
 
-        submitAction.accept(username, password);
+        submitAction.accept(
+            username,
+            password
+        );
     }
+
+    // =========================
+    // BUSY STATE
+    // =========================
 
     public void setBusy(boolean busy) {
 
         this.busy = busy;
 
         usernameField.setDisabled(busy);
+
         passwordField.setDisabled(busy);
 
         submitButton.setDisabled(busy);
+
         secondaryButton.setDisabled(busy);
     }
 
     public boolean isBusy() {
+
         return busy;
     }
+
+    // =========================
+    // MESSAGE
+    // =========================
 
     public void setMessage(
         String text,
@@ -197,15 +274,46 @@ public class AccountForm {
     ) {
 
         messageLabel.setText(
-            text == null ? "" : text
+
+            text == null
+
+                ? ""
+
+                : text
         );
 
         messageLabel.setColor(
-            error ? Color.SALMON : Color.LIME
+
+            error
+
+                ? Color.SALMON
+
+                : Color.LIME
         );
     }
 
+    // =========================
+    // CONNECTION MODE
+    // =========================
+
+    public void setMode(String text) {
+
+        modeLabel.setText(
+
+            text == null
+
+                ? ""
+
+                : text
+        );
+    }
+
+    // =========================
+    // PASSWORD CLEANUP
+    // =========================
+
     public void clearPassword() {
+
         passwordField.setText("");
     }
 }

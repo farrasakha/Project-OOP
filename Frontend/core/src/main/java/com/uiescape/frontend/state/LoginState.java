@@ -9,11 +9,17 @@ import com.uiescape.frontend.ui.MenuRenderer;
 public class LoginState implements GameState {
 
     private final GameManager manager;
+
     private final String initialMessage;
 
     private AccountForm form;
 
+    // =========================
+    // CONSTRUCTORS
+    // =========================
+
     public LoginState(GameManager manager) {
+
         this(manager, "");
     }
 
@@ -23,15 +29,24 @@ public class LoginState implements GameState {
     ) {
 
         this.manager = manager;
-        this.initialMessage = initialMessage;
+
+        this.initialMessage =
+            initialMessage == null
+                ? ""
+                : initialMessage;
     }
+
+    // =========================
+    // ENTER LOGIN SCREEN
+    // =========================
 
     @Override
     public void enter() {
 
         manager.playMenuMusic();
 
-        MenuRenderer ui = manager.getMenu();
+        MenuRenderer ui =
+            manager.getMenu();
 
         ui.activate();
 
@@ -42,6 +57,14 @@ public class LoginState implements GameState {
             manager::showRegister
         );
 
+        // Disable form while checking backend.
+
+        form.setBusy(true);
+
+        form.setMode(
+            "Menghubungkan ke server..."
+        );
+
         if (!initialMessage.isEmpty()) {
 
             form.setMessage(
@@ -49,7 +72,33 @@ public class LoginState implements GameState {
                 false
             );
         }
+
+        // =========================
+        // HEALTH CHECK
+        // =========================
+
+        manager.getAccounts().prepare(
+
+            (mode, error) -> {
+
+                if (!manager.isCurrent(this)) {
+
+                    return;
+                }
+
+                form.setBusy(false);
+
+                form.setMode(
+                    manager.getAccounts()
+                        .getModeLabel()
+                );
+            }
+        );
     }
+
+    // =========================
+    // LOGIN
+    // =========================
 
     private void login(
         String username,
@@ -68,16 +117,28 @@ public class LoginState implements GameState {
             (account, error) -> {
 
                 if (!manager.isCurrent(this)) {
+
                     return;
                 }
 
                 if (error != null) {
 
                     form.setBusy(false);
-                    form.setMessage(error, true);
+
+                    form.setMessage(
+                        error,
+                        true
+                    );
 
                     return;
                 }
+
+                form.setMessage(
+                    "Loading progress...",
+                    false
+                );
+
+                // Load progress after login.
 
                 manager.getProgressService().load(
                     account,
@@ -85,6 +146,7 @@ public class LoginState implements GameState {
                     (progress, loadError) -> {
 
                         if (!manager.isCurrent(this)) {
+
                             return;
                         }
 
@@ -110,6 +172,10 @@ public class LoginState implements GameState {
         );
     }
 
+    // =========================
+    // KEYBOARD INPUT
+    // =========================
+
     @Override
     public void handleInput(float delta) {
 
@@ -121,6 +187,10 @@ public class LoginState implements GameState {
         }
     }
 
+    // =========================
+    // RENDER
+    // =========================
+
     @Override
     public void render() {
 
@@ -130,12 +200,17 @@ public class LoginState implements GameState {
         );
     }
 
+    // =========================
+    // EXIT STATE
+    // =========================
+
     @Override
     public void exit() {
 
         if (form != null) {
 
             form.clearPassword();
+
             form = null;
         }
     }

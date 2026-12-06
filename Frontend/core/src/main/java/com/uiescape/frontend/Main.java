@@ -6,7 +6,7 @@ import com.badlogic.gdx.graphics.GL20;
 
 import com.uiescape.frontend.gameplay.GameSession;
 import com.uiescape.frontend.state.GameManager;
-import com.uiescape.frontend.service.LocalAccountService;
+import com.uiescape.frontend.service.HybridAccountService;
 
 public class Main extends ApplicationAdapter {
 
@@ -15,17 +15,18 @@ public class Main extends ApplicationAdapter {
     @Override
     public void create() {
 
-        GameSession session = new GameSession();
+        GameSession session =
+            new GameSession();
 
-        GameHUD hud = new GameHUD();
+        GameHUD hud =
+            new GameHUD();
 
-        LocalAccountService accountService =
-            new LocalAccountService();
+        HybridAccountService accountService =
+            new HybridAccountService();
 
         gameManager = new GameManager(
             session,
             hud,
-            accountService,
             accountService
         );
 
@@ -57,11 +58,17 @@ public class Main extends ApplicationAdapter {
     }
 
     @Override
-    public void resize(int width, int height) {
+    public void resize(
+        int width,
+        int height
+    ) {
 
         if (gameManager != null) {
 
-            gameManager.resize(width, height);
+            gameManager.resize(
+                width,
+                height
+            );
         }
     }
 
